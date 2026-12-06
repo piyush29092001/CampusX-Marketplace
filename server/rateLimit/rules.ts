@@ -27,4 +27,6 @@ export const RULES = {
     conversationUser: { name: 'conversation-user', limit: 20, windowSeconds: 10 * 60 },
     /** New listings per user. */
     listingUser: { name: 'listing-user', limit: 20, windowSeconds: 60 * 60 },
+    /** Photo upload signatures per user (5 photos x a few listings, with retries). */
+    uploadUser: { name: 'upload-user', limit: 60, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, RateLimitRule>;

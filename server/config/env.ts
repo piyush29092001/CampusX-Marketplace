@@ -55,6 +55,20 @@ export const env = {
     get UPSTASH_REDIS_REST_TOKEN(): string | undefined {
         return process.env.UPSTASH_REDIS_REST_TOKEN;
     },
+    /** Cloudinary (listing photos). All three set => photos go to Cloudinary; otherwise base64 as before. */
+    get CLOUDINARY_CLOUD_NAME(): string | undefined {
+        return process.env.CLOUDINARY_CLOUD_NAME;
+    },
+    get CLOUDINARY_API_KEY(): string | undefined {
+        return process.env.CLOUDINARY_API_KEY;
+    },
+    get CLOUDINARY_API_SECRET(): string | undefined {
+        return process.env.CLOUDINARY_API_SECRET;
+    },
+    /** Folder for listing photos, so they are easy to find (and never mixed with other uploads). */
+    get CLOUDINARY_FOLDER(): string {
+        return process.env.CLOUDINARY_FOLDER || 'campusx/listings';
+    },
     /** Set to "1" by Vercel on every deployment. */
     get VERCEL(): boolean {
         return process.env.VERCEL === '1';

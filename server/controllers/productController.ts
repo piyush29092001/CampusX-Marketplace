@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import Product, { type IProduct, type ProductCategory, type ProductCondition } from '../models/Product';
 import Message from '../models/Message';
 import { authUser, authUserId, verifyToken } from '../middleware/auth';
+import { deleteImages } from '../services/cloudinary';
 import type { ApiDataBody, ApiErrorBody, PaginatedBody, Pagination } from '../types/api';
 import { asString, paginationOf, parseOptionalPaging, parsePaging, type PagingQuery } from '../utils/pagination';
 import type { CreateProductBody, UpdateProductBody, UpdateProductStatusBody } from '../validation/schemas';
@@ -241,6 +242,8 @@ export const updateProduct: RequestHandler<IdParams, DataResponse, UpdateProduct
             return res.status(403).json({ success: false, error: 'You are not authorized to edit this listing.' });
         }
 
+        const previousImages = [...product.images];
+
         EDITABLE_FIELDS.forEach((field) => {
             const value = req.body[field];
             if (value !== undefined) {
@@ -250,6 +253,8 @@ export const updateProduct: RequestHandler<IdParams, DataResponse, UpdateProduct
         });
 
         await product.save();
+        // Photos the seller removed are deleted from Cloudinary (only our own; best effort).
+        await deleteImages(previousImages.filter((url) => !product.images.includes(url)));
         return res.status(200).json({ success: true, data: product });
     } catch (error) {
         console.error('UPDATE API ERROR:', error);
@@ -272,6 +277,7 @@ export const deleteProduct: RequestHandler<IdParams, DataResponse> = async (req,
             return res.status(403).json({ success: false, error: 'User not authorized to delete this product' });
         }
         await product.deleteOne();
+        await deleteImages(product.images);
         return res.status(200).json({ success: true, data: {} });
     } catch {
         return res.status(500).json({ success: false, error: 'Failed to delete product' });
