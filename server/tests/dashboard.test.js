@@ -1,5 +1,5 @@
-const Message = require('../models/Message');
-const Conversation = require('../models/Conversation');
+const Message = require('../models/Message').default;
+const Conversation = require('../models/Conversation').default;
 const { api, createUser, auth, createProduct, shape } = require('./helpers');
 
 describe('GET /api/dashboard/overview', () => {

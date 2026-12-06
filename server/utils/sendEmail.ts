@@ -1,8 +1,17 @@
-const { Resend } = require('resend');
+import { Resend } from 'resend';
+import { env } from '../config/env';
 
-const sendEmail = async (options) => {
-    // Requires process.env.RESEND_API_KEY
-    const resend = new Resend(process.env.RESEND_API_KEY);
+export interface SendEmailOptions {
+    email: string;
+    /** Used by the default verification template when no subject/text/html is given. */
+    otp?: string;
+    subject?: string;
+    text?: string;
+    html?: string;
+}
+
+const sendEmail = async (options: SendEmailOptions) => {
+    const resend = new Resend(env.RESEND_API_KEY);
 
     const { email, otp, subject, text, html } = options;
 
@@ -12,18 +21,18 @@ const sendEmail = async (options) => {
 
     try {
         const data = await resend.emails.send({
-            from: process.env.RESEND_FROM_EMAIL || 'LUMINA <onboarding@resend.dev>',
+            from: env.RESEND_FROM_EMAIL,
             to: [email],
             subject: subject || defaultSubject,
             text: text || defaultText,
-            html: html || defaultHtml
+            html: html || defaultHtml,
         });
 
         if (data.error) {
             throw new Error(`Resend Error: ${data.error.message || JSON.stringify(data.error)}`);
         }
 
-        console.log(`Email sent to ${email} via Resend. Message ID: ${data.id || data.data?.id}`);
+        console.log(`Email sent to ${email} via Resend. Message ID: ${data.data?.id}`);
         return data;
     } catch (error) {
         console.error('Error sending email via Resend:', error);
@@ -31,4 +40,4 @@ const sendEmail = async (options) => {
     }
 };
 
-module.exports = sendEmail;
+export default sendEmail;

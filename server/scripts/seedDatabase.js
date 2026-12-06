@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
-const Product = require('../models/Product');
-const User = require('../models/User'); // If User is needed for ref
+const Product = require('../models/Product').default;
+const User = require('../models/User').default; // If User is needed for ref
 
 dotenv.config();
 

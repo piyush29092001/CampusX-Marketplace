@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
-const Product = require('../models/Product');
-const Message = require('../models/Message');
-const Conversation = require('../models/Conversation');
+const Product = require('../models/Product').default;
+const Message = require('../models/Message').default;
+const Conversation = require('../models/Conversation').default;
 const { api, createUser, auth, productInput, createProduct, shape } = require('./helpers');
 
 const missingId = () => new mongoose.Types.ObjectId().toString();

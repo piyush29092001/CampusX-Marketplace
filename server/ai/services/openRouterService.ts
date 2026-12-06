@@ -1,11 +1,18 @@
-const { getAnalyzeListingPrompt } = require('../prompts/analyzeListingPrompt');
-require('dotenv').config();
+import { getAnalyzeListingPrompt } from '../prompts/analyzeListingPrompt';
+import { env } from '../../config/env';
+import type { ListingInput } from '../types';
 
-const API_KEY = process.env.OPENROUTER_API_KEY;
-const MODEL = process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it:free';
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
-exports.analyzeListing = async (productData, imageUris = []) => {
+type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
+/** The part of OpenRouter's chat-completions response that we read. */
+interface OpenRouterResponse {
+    choices?: { message: { content: string } }[];
+}
+
+/** Returns the model's parsed JSON. Its shape is unknown until validateAIResponse checks it. */
+export const analyzeListing = async (productData: ListingInput, imageUris: string[] = []): Promise<unknown> => {
     try {
         console.log(`[AI DEBUG] Product name: ${productData.productName}`);
         console.log(`[AI DEBUG] Image received: ${imageUris.length > 0 ? 'YES' : 'NO'}`);
@@ -17,33 +24,16 @@ exports.analyzeListing = async (productData, imageUris = []) => {
 
         const systemPrompt = getAnalyzeListingPrompt(productData, imageUris.length > 0);
 
-        let contentArray = [
-            {
-                type: 'text',
-                text: systemPrompt
-            }
-        ];
+        const contentArray: ContentPart[] = [{ type: 'text', text: systemPrompt }];
 
-        if (imageUris.length > 0) {
-            imageUris.forEach((uri) => {
-                contentArray.push({
-                    type: 'image_url',
-                    image_url: {
-                        url: uri
-                    }
-                });
-            });
-        }
+        imageUris.forEach((uri) => {
+            contentArray.push({ type: 'image_url', image_url: { url: uri } });
+        });
 
         const requestBody = {
-            model: MODEL,
-            messages: [
-                {
-                    role: 'user',
-                    content: contentArray
-                }
-            ],
-            temperature: 0.2
+            model: env.OPENROUTER_MODEL,
+            messages: [{ role: 'user', content: contentArray }],
+            temperature: 0.2,
         };
 
         console.log(`[AI DEBUG] OpenRouter request started: YES`);
@@ -51,12 +41,12 @@ exports.analyzeListing = async (productData, imageUris = []) => {
         const response = await fetch(ENDPOINT, {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${API_KEY}`,
+                Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
                 'HTTP-Referer': 'http://localhost:5173',
                 'X-Title': 'LUMINA_Marketplace',
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
             },
-            body: JSON.stringify(requestBody)
+            body: JSON.stringify(requestBody),
         });
 
         console.log(`[AI DEBUG] HTTP status: ${response.status} ${response.statusText}`);
@@ -67,7 +57,7 @@ exports.analyzeListing = async (productData, imageUris = []) => {
             throw new Error(`OpenRouter API fail: ${response.status} - ${errBody}`);
         }
 
-        const data = await response.json();
+        const data = (await response.json()) as OpenRouterResponse;
         console.log(`[AI DEBUG] Frontend received response: YES`);
 
         if (!data.choices || data.choices.length === 0) {
@@ -77,15 +67,12 @@ exports.analyzeListing = async (productData, imageUris = []) => {
         let rawText = data.choices[0].message.content;
         rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
 
-        let jsonResponse;
         try {
-            jsonResponse = JSON.parse(rawText);
-        } catch (e) {
+            return JSON.parse(rawText) as unknown;
+        } catch {
             console.error('Failed to parse OpenRouter response as JSON:', rawText);
             throw new Error('AI response was not valid JSON');
         }
-
-        return jsonResponse;
     } catch (error) {
         console.error('Error calling OpenRouter API:', error);
         // Do NOT replace real error with AI_SERVICE_UNAVAILABLE as requested

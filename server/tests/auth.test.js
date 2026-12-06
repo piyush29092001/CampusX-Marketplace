@@ -1,8 +1,8 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const { getAuth } = require('firebase-admin/auth');
-const sendEmail = require('../utils/sendEmail');
-const User = require('../models/User');
+const sendEmail = require('../utils/sendEmail').default;
+const User = require('../models/User').default;
 const { api, PASSWORD, uniqueEmail, createUser, auth, shape } = require('./helpers');
 
 const signupBody = (overrides = {}) => ({

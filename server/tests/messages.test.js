@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
-const sendEmail = require('../utils/sendEmail');
-const Conversation = require('../models/Conversation');
-const Message = require('../models/Message');
+const sendEmail = require('../utils/sendEmail').default;
+const Conversation = require('../models/Conversation').default;
+const Message = require('../models/Message').default;
 const { api, createUser, auth, createProduct, shape } = require('./helpers');
 
 /** Buyer pings the seller about a product, exactly like the "Contact seller" button. */

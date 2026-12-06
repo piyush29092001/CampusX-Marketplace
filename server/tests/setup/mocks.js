@@ -1,7 +1,10 @@
 // Replace every external service so tests are fast, free and offline.
 // Nothing here sends real email, calls Firebase or calls OpenRouter.
 
-jest.mock('../../utils/sendEmail', () => jest.fn().mockResolvedValue({ data: { id: 'test-email' } }));
+jest.mock('../../utils/sendEmail', () => ({
+    __esModule: true,
+    default: jest.fn().mockResolvedValue({ data: { id: 'test-email' } }),
+}));
 
 jest.mock('firebase-admin/app', () => ({
     getApps: () => [],

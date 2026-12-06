@@ -1,8 +1,8 @@
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
-const app = require('../app');
-const User = require('../models/User');
-const Product = require('../models/Product');
+const app = require('../app').default;
+const User = require('../models/User').default;
+const Product = require('../models/Product').default;
 
 const api = () => request(app);
 

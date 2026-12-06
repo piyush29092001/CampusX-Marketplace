@@ -1,8 +1,15 @@
-const express = require('express');
-const { startConversation, sendMessage, getConversations, getMessages, deleteConversation, deleteMessage } = require('../controllers/messageController');
-const { protect } = require('../middleware/auth');
+import { Router } from 'express';
+import {
+    startConversation,
+    sendMessage,
+    getConversations,
+    getMessages,
+    deleteConversation,
+    deleteMessage,
+} from '../controllers/messageController';
+import { protect } from '../middleware/auth';
 
-const router = express.Router();
+const router = Router();
 
 // All message routes are strictly protected
 router.use(protect);
@@ -14,4 +21,4 @@ router.get('/:conversationId', getMessages);
 router.delete('/conversations/:conversationId', deleteConversation);
 router.delete('/:messageId', deleteMessage);
 
-module.exports = router;
+export default router;

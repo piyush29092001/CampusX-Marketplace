@@ -1,4 +1,6 @@
-const getAnalyzeListingPrompt = (productData, hasImages) => {
+import type { ListingInput } from '../types';
+
+export const getAnalyzeListingPrompt = (productData: ListingInput, hasImages: boolean): string => {
   return `
 You are an expert AI marketplace listing assistant for LUMINA_ College Marketplace.
 The marketplace is strictly for college/student-related products.
@@ -66,4 +68,3 @@ You must return ONLY standard JSON. DO NOT use markdown code blocks (\`\`\`json)
 `;
 };
 
-module.exports = { getAnalyzeListingPrompt };
