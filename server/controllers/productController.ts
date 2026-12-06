@@ -23,6 +23,15 @@ interface ProductListQuery {
 /** Query-string values can arrive as arrays (?a=1&a=2); we only use plain strings. */
 const asString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
+const DEFAULT_PAGE_SIZE = 12;
+const MAX_PAGE_SIZE = 50;
+
+/** Parses an integer query value; missing or invalid => fallback, then clamped to [min, max]. */
+const clampInt = (value: string | undefined, fallback: number, min: number, max: number): number => {
+    const n = value === undefined ? NaN : parseInt(value, 10);
+    return Math.min(Math.max(Number.isNaN(n) ? fallback : n, min), max);
+};
+
 // @desc    Get all products (with filters & pagination)
 // @route   GET /api/products
 // @access  Public
@@ -37,8 +46,9 @@ export const getProducts: RequestHandler<unknown, PaginatedBody<unknown> | ApiEr
         const condition = asString(req.query.condition);
         const college = asString(req.query.college);
         const sort = asString(req.query.sort);
-        const page = asString(req.query.page) ?? '1';
-        const limit = asString(req.query.limit) ?? '12';
+        // Clamp paging input: ?limit=100000 used to load the whole collection in one response.
+        const page = clampInt(asString(req.query.page), 1, 1, Number.MAX_SAFE_INTEGER);
+        const limit = clampInt(asString(req.query.limit), DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
 
         const query: mongoose.QueryFilter<IProduct> = { status: 'Available' };
 
@@ -61,8 +71,8 @@ export const getProducts: RequestHandler<unknown, PaginatedBody<unknown> | ApiEr
         if (sort === 'highest') sortObj = { price: -1 };
 
         const products = await Product.paginate(query, {
-            page: parseInt(page, 10),
-            limit: parseInt(limit, 10),
+            page,
+            limit,
             sort: sortObj,
             populate: { path: 'seller', select: 'name avatar college isVerified rating' },
         });
@@ -128,6 +138,19 @@ export const getProduct: RequestHandler<IdParams, DataResponse> = async (req, re
     }
 };
 
+/** Fields a seller may set when creating or editing a listing. */
+const EDITABLE_FIELDS = [
+    'title',
+    'price',
+    'description',
+    'condition',
+    'category',
+    'subcategory',
+    'tags',
+    'searchKeywords',
+    'images',
+] as const satisfies readonly (keyof UpdateProductBody & keyof IProduct)[];
+
 // @desc    Create new product
 // @route   POST /api/products
 // @access  Private
@@ -135,14 +158,19 @@ export const createProduct: RequestHandler<unknown, DataResponse, CreateProductB
     try {
         const user = authUser(req);
 
-        // KNOWN ISSUE (security phase): the whole body is saved, not just allowed fields.
-        // Cast: the body may hold numeric strings ("900") that Mongoose casts to numbers,
-        // and enum fields that Mongoose validates. Zod only checked the basic types.
+        // Only listing fields the seller may set. Before, the whole body was saved, so a
+        // client could set views, status or the AI price estimate on their own listing.
+        const fields: Record<string, unknown> = {};
+        EDITABLE_FIELDS.forEach((field) => {
+            if (req.body[field] !== undefined) fields[field] = req.body[field];
+        });
+
+        // Mongoose casts numeric strings ("900") and validates enums.
         const product = await Product.create({
-            ...(req.body as Partial<IProduct>),
+            ...fields,
             seller: user._id,
-            // Auto-fill college from user profile if not strictly provided
-            college: req.body.college || user.college || 'Not Specified',
+            // Always the seller's own college: a listing cannot claim another campus.
+            college: user.college || 'Not Specified',
         });
 
         return res.status(201).json({ success: true, data: product });
@@ -184,18 +212,6 @@ export const getMyListings: RequestHandler<unknown, DataResponse> = async (req, 
         return res.status(500).json({ success: false, error: 'Failed to fetch your listings' });
     }
 };
-
-const EDITABLE_FIELDS = [
-    'title',
-    'price',
-    'description',
-    'condition',
-    'category',
-    'subcategory',
-    'tags',
-    'searchKeywords',
-    'images',
-] as const satisfies readonly (keyof UpdateProductBody & keyof IProduct)[];
 
 // @desc    Update a product (Edit Listing)
 // @route   PUT /api/products/:id

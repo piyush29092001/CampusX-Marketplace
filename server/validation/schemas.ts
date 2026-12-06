@@ -65,11 +65,8 @@ const productFields = {
     college: optionalText,
 };
 
-/**
- * looseObject keeps unknown keys because createProduct saves the whole body today.
- * KNOWN ISSUE (security phase): that lets a client set fields like `views`.
- */
-export const createProductBody = z.looseObject(productFields);
+/** Unknown keys (views, status, aiEstimatedPrice, seller...) are stripped. */
+export const createProductBody = z.object(productFields);
 
 export const updateProductBody = z.object(productFields);
 

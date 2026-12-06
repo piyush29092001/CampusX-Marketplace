@@ -28,6 +28,16 @@ describe('GET /api/products', () => {
         });
     });
 
+    it('caps limit at 50 and repairs invalid page/limit values', async () => {
+        const seller = await createUser();
+        await createProduct(seller);
+        const big = await api().get('/api/products?limit=100000');
+        expect(big.body.pagination.limit).toBe(50);
+        const bad = await api().get('/api/products?limit=abc&page=-3');
+        expect(bad.status).toBe(200);
+        expect(bad.body.pagination).toMatchObject({ limit: 12, page: 1 });
+    });
+
     it('paginates with page and limit', async () => {
         const seller = await createUser();
         for (let i = 0; i < 5; i++) await createProduct(seller, { title: `Item ${i}` });
@@ -148,12 +158,17 @@ describe('POST /api/products', () => {
         expect(res.body.error).toMatch(/Please add a title/);
     });
 
-    // KNOWN ISSUE (fix planned): the whole body is saved, so a client can set fields
-    // it should not control, such as views.
-    it('CURRENT BEHAVIOUR: accepts client-supplied views', async () => {
-        const user = await createUser();
-        const res = await api().post('/api/products').set(auth(user)).send(productInput({ views: 9999 }));
-        expect(res.body.data.views).toBe(9999);
+    // Fixed in the security phase: the whole body used to be saved.
+    it('ignores fields the seller must not control (views, status, AI price, seller, college)', async () => {
+        const user = await createUser({ college: 'BITS Z' });
+        const other = await createUser();
+        const res = await api()
+            .post('/api/products')
+            .set(auth(user))
+            .send(productInput({ views: 9999, status: 'Sold', aiEstimatedPrice: 1, seller: other._id, college: 'Fake U' }));
+        expect(res.status).toBe(201);
+        expect(res.body.data).toMatchObject({ views: 0, status: 'Available', seller: user._id.toString(), college: 'BITS Z' });
+        expect(res.body.data.aiEstimatedPrice).toBeUndefined();
     });
 });
 
