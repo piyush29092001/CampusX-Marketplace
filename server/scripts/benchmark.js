@@ -3,6 +3,7 @@
  * real HTTP requests. Never touches a real database (MONGO_URI is ignored).
  *
  *   npx tsx scripts/benchmark.js [label]
+ *   npx tsx scripts/benchmark.js <label> --cloudinary   (photos stored as Cloudinary URLs, not base64)
  *
  * Prints, per endpoint: response size and median time; per query: MongoDB's plan
  * (COLLSCAN = reads the whole collection, IXSCAN = uses an index) and how many
@@ -62,7 +63,9 @@ async function seed() {
 
     const categories = ['ELECTRONICS', 'STUDY & ACADEMICS', 'VEHICLES & MOBILITY', 'HOSTEL & LIVING'];
     const words = ['calculator', 'textbook', 'cycle', 'lamp', 'laptop', 'mattress', 'kettle', 'notes'];
-    const images = [fakeImage(150), fakeImage(150)]; // same bytes reused: size is what matters
+    const base64Images = [fakeImage(150), fakeImage(150)]; // same bytes reused: size is what matters
+    const asUrl = (i, k) => `https://res.cloudinary.com/campus/image/upload/v1712345678/campusx/listings/${i}_${k}.jpg`;
+    const useUrls = process.argv.includes('--cloudinary');
     const products = [];
     for (let i = 0; i < 300; i++) {
         const seller = i < 60 ? mainSeller : others[i % others.length];
@@ -72,7 +75,7 @@ async function seed() {
             price: 100 + i,
             category: categories[i % categories.length],
             condition: 'Good',
-            images,
+            images: useUrls ? [asUrl(i, 0), asUrl(i, 1)] : base64Images,
             seller: seller._id,
             college: seller.college,
             status: i % 10 === 0 ? 'Sold' : 'Available',

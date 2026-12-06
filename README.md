@@ -30,7 +30,7 @@ Jest + Supertest · Docker · GitHub Actions · Vercel
 - **Campus-only accounts:** email + password sign-up for `.edu` / `.ac.in` addresses, confirmed with
   a 6-digit email code (Resend), or Google sign-in (Firebase).
 - **Listings:** create, edit, mark as sold, delete; browse with category filter and keyword search.
-  Photos are cropped and compressed in the browser before upload.
+  Photos are cropped and compressed in the browser, then uploaded straight to Cloudinary.
 - **AI listing assistant:** an LLM (via OpenRouter) checks that the item is a real product, suggests a
   category and a price range in INR with a reason, and writes three descriptions (short, medium,
   detailed) for the seller to pick from.
@@ -55,6 +55,7 @@ flowchart LR
     C --> DB[("MongoDB Atlas")]
     IO --> DB
     MW --> R[("Upstash Redis<br/>rate-limit counters")]
+    SPA -- "signed direct upload" --> CL["Cloudinary<br/>(listing photos)"]
     C --> AI["OpenRouter (LLM)"]
     C --> M["Resend (email)"]
     SPA --> FB["Firebase Auth<br/>(Google popup)"]
@@ -83,6 +84,7 @@ The *why* behind the main choices. Details live in the linked files.
 | **Rate limiting in Redis** (`server/rateLimit`) | Serverless instances share no memory, so per-instance counters are easy to bypass. Upstash Redis (HTTP, no open connections) gives one sliding-window counter for all instances. If Redis is down, requests are allowed (fail open) so an outage never locks students out. Emails and IPs are stored only as SHA-256 hashes. |
 | **Indexes designed from real queries** | Each index follows the query's filter then sort order (Equality → Sort → Range). Measured: every hot query moved from a full collection scan to an index scan, and MongoDB now reads only the documents it returns (chat history: 1,470 → 50). See [server/README.md](server/README.md#performance). |
 | **Opt-in pagination** | `?page=&limit=` was added to My Listings and the inbox without changing the default response, so the deployed frontend kept working unchanged. |
+| **Photos on Cloudinary, uploaded directly** | Photos used to be stored as base64 text inside MongoDB, so 12 listings weighed 3.6 MB. The browser now uploads each photo straight to Cloudinary with a short-lived signature from our API (the secret never leaves the server) and only the URL is stored: 12 listings are 7.6 KB and pages load resized WebP/AVIF versions. Existing photos move with a migration script that backs up first, verifies every upload and can be undone. |
 | **Code splitting** | Pages, the emoji picker and Firebase load only when needed: the main bundle went from 917 KB to 297 KB (253 → 94 KB gzipped). |
 | **Multi-stage Docker images** | The final API image has compiled JavaScript and production dependencies only, runs as a non-root user and has a healthcheck. The client is static files on nginx. |
 | **CI without secrets** | Tests use an in-memory MongoDB and mocked email/AI/Firebase, so every pull request can be tested safely, including the full Docker stack. |
@@ -103,7 +105,7 @@ Every variable is explained in [server/.env.example](server/.env.example) and
 [client/.env.example](client/.env.example). The minimum for a local run is `MONGO_URI` and
 `JWT_SECRET` (server) and `VITE_API_URL=http://localhost:5000` (client). Without the optional keys,
 the related feature is off: Resend (emails), OpenRouter (AI), Firebase (Google sign-in), Upstash
-(shared rate limits; an in-memory store is used instead).
+(shared rate limits; an in-memory store is used instead), Cloudinary (photos are then stored as base64).
 
 Run the API and the client in two terminals:
 
@@ -188,6 +190,7 @@ All responses are JSON: `{ success, data?, message?, error? }`. 🔒 = requires 
 | Messages `/api/messages` 🔒 | `POST /start`, `POST /send`, `GET /conversations`, `GET /:conversationId`, `DELETE /:messageId`, `DELETE /conversations/:conversationId` |
 | Dashboard `/api/dashboard` 🔒 | `GET /overview` |
 | AI `/api/ai` 🔒 | `POST /analyze-listing` |
+| Uploads `/api/uploads` 🔒 | `POST /signature` (signs a direct photo upload to Cloudinary) |
 
 Over a rate limit, the API answers `429 { success: false, error: "RATE_LIMIT", message }` with a
 `Retry-After` header.
@@ -219,6 +222,5 @@ More backend detail: [server/README.md](server/README.md).
 
 ## Roadmap
 
-- Move listing photos from the database to an image CDN (Cloudinary), which shrinks list responses
-  from megabytes to kilobytes.
+- Move chat photo attachments to Cloudinary too (they are still stored as base64).
 - Run Socket.IO on a long-lived host so real-time features also work in production.

@@ -76,7 +76,7 @@ Result (`before.json` → `after.json`): all 8 hot queries went from a full coll
 (COLLSCAN) to an index scan (IXSCAN), and MongoDB now reads only the documents it returns
 (e.g. chat history: 1,470 → 50 read; feed: 300 → 12). Response times at this data size are
 unchanged, because they are dominated by the size of base64 photos in the responses
-(feed 3.6 MB, My Listings 18 MB). Shrinking those needs image storage changes (Cloudinary).
+(feed 3.6 MB, My Listings 18 MB). Moving photos to Cloudinary fixes that (below).
 
 **Opt-in pagination:** `GET /api/products/my-listings` and `GET /api/messages/conversations`
 accept `?page=&limit=` (limit max 50). Without them, responses are exactly as before; with them,
@@ -84,6 +84,54 @@ a `pagination: { total, limit, page, pages }` object is added.
 
 **Frontend:** pages are lazy-loaded (`React.lazy`), and Firebase and the emoji picker load only
 when needed. Main bundle: 917 KB (253 KB gzip) → 297 KB (94 KB gzip).
+
+**Photos on Cloudinary** (`npx tsx scripts/benchmark.js cloudinary --cloudinary`, same data with
+photo URLs instead of base64):
+
+| Endpoint | base64 in MongoDB | Cloudinary URLs |
+|---|---|---|
+| Search page (12 listings) | 3.6 MB, 46 ms | 7.6 KB, 11 ms |
+| My Listings (60) | 18 MB, 174 ms | 32 KB, 11 ms |
+| Inbox (40 conversations) | 12 MB, 115 ms | 27 KB, 13 ms |
+
+## Listing photos (Cloudinary)
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (see `.env.example`).
+Without them, photos are stored as base64 exactly as before.
+
+1. The browser asks `POST /api/uploads/signature` (login required, rate limited) for a signature.
+2. The API signs the folder, timestamp and allowed formats with the API secret, which never
+   leaves the server; the signature is valid for one hour and only for our folder.
+3. The browser uploads each photo straight to Cloudinary and sends only the returned URLs
+   with the listing. Photo bytes never pass through the serverless function (4.5 MB body limit).
+4. Pages request resized WebP/AVIF versions (`f_auto,q_auto,w_…`) for cards and thumbnails.
+5. Photos a seller removes, and photos of deleted listings, are deleted from Cloudinary
+   (our folder only; best effort, never fails the request).
+
+The `images` field is still an array of strings, so the API response shape did not change.
+
+### Migrating existing base64 photos
+
+`scripts/migrate-images.ts`, run from `server/` with the production `MONGO_URI` and Cloudinary
+keys in `.env`. Take an Atlas snapshot first as an extra safety net.
+
+```bash
+npx tsx scripts/migrate-images.ts                       # 1. dry run: counts, changes nothing; prints the DB host
+npx tsx scripts/migrate-images.ts --backup              # 2. originals -> scripts/backups/<time>.jsonl (git-ignored)
+npx tsx scripts/migrate-images.ts --apply --backup-file=<file> --confirm-host=<host> --limit=5   # 3a. try 5 listings
+npx tsx scripts/migrate-images.ts --apply --backup-file=<file> --confirm-host=<host>             # 3b. the rest
+npx tsx scripts/migrate-images.ts --verify              # 4. no base64 left, every photo loads
+npx tsx scripts/migrate-images.ts --restore --backup-file=<file> --confirm-host=<host>           # undo, if needed
+```
+
+- Only listings in the backup are migrated; each photo is verified (uploaded bytes and the URL
+  serving an image) before the listing switches to the URLs; a listing is all-or-nothing.
+- The switch is conditional, so a seller editing a listing during the run is never overwritten.
+- Re-running is safe: each photo has a fixed id (`<listing id>_<position>`), so it is overwritten,
+  not duplicated.
+- Keep the backup file until `--verify` is clean and the site has been checked; then delete it.
+  `--restore` puts back the images from the backup, also over later edits, so use it only right
+  after a failed migration.
 
 ## Tests
 
@@ -122,6 +170,7 @@ When deploying in Vercel, the Root Directory should be set to: `server` (or if y
 Add ALL of these variables in the Vercel Dashboard BEFORE deployment:
 - `MONGO_URI` *(Required: The backend now uses caching to keep DB alive in serverless environment)*
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` *(Required for real rate limiting, see above)*
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` *(Listing photos on Cloudinary, see above)*
 - `JWT_SECRET`
 - `JWT_EXPIRE`
 - `NODE_ENV`
