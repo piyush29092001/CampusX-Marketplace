@@ -1,0 +1,31 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`POST /api/ai/analyze-listing returns the AI result filled out to the full schema 1`] = `
+{
+  "brand": "string",
+  "category": "string",
+  "condition": "string",
+  "conditionConfidence": "string",
+  "descriptions": {
+    "detailed80": "string",
+    "medium55": "string",
+    "short35": "string",
+  },
+  "estimatedAge": "string",
+  "includedItems": [],
+  "model": "string",
+  "priceRange": {
+    "max": "number",
+    "min": "number",
+  },
+  "priceReason": "string",
+  "productName": "string",
+  "recommendedPrice": "number",
+  "searchKeywords": [],
+  "subcategory": "string",
+  "tags": [],
+  "validProduct": "boolean",
+  "visibleDamage": [],
+  "visibleFeatures": [],
+}
+`;

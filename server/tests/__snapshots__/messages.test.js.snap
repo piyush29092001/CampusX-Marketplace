@@ -1,0 +1,155 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`GET /api/messages/:conversationId returns messages oldest-first and marks them read for the reader 1`] = `
+{
+  "data": [
+    {
+      "__v": "number",
+      "_id": "string",
+      "conversation": "string",
+      "createdAt": "string",
+      "deletedForEveryone": "boolean",
+      "imageUrl": "string",
+      "productId": "string",
+      "productName": "string",
+      "receiver": "string",
+      "replyTo": "null",
+      "sender": "string",
+      "status": "string",
+      "text": "string",
+      "type": "string",
+      "updatedAt": "string",
+    },
+  ],
+  "success": "boolean",
+}
+`;
+
+exports[`GET /api/messages/conversations lists my conversations, newest activity first, hiding deleted ones 1`] = `
+{
+  "data": [
+    {
+      "_id": "string",
+      "clearedAt": {},
+      "createdAt": "string",
+      "hiddenFor": [],
+      "lastMessage": "string",
+      "lastMessageAt": "string",
+      "participants": [
+        {
+          "_id": "string",
+          "avatar": "string",
+          "isVerified": "boolean",
+          "name": "string",
+        },
+      ],
+      "product": {
+        "_id": "string",
+        "images": [
+          "string",
+        ],
+        "price": "number",
+        "status": "string",
+        "title": "string",
+      },
+      "unreadCounts": {
+        "6b152579f1cbbe2a808cdea9": "number",
+        "6b152579f1cbbe2a808cdeb2": "number",
+      },
+      "updatedAt": "string",
+    },
+  ],
+  "success": "boolean",
+}
+`;
+
+exports[`POST /api/messages/send stores the message, updates the conversation and returns both 1`] = `
+{
+  "conversation": {
+    "__v": "number",
+    "_id": "string",
+    "clearedAt": {},
+    "createdAt": "string",
+    "hiddenFor": [],
+    "lastMessage": "string",
+    "lastMessageAt": "string",
+    "participants": [
+      {
+        "_id": "string",
+        "avatar": "string",
+        "isVerified": "boolean",
+        "name": "string",
+      },
+    ],
+    "product": {
+      "_id": "string",
+      "images": [
+        "string",
+      ],
+      "price": "number",
+      "status": "string",
+      "title": "string",
+    },
+    "unreadCounts": {
+      "6b152578f1cbbe2a808cde89": "number",
+      "6b152578f1cbbe2a808cde8a": "number",
+    },
+    "updatedAt": "string",
+  },
+  "data": {
+    "__v": "number",
+    "_id": "string",
+    "conversation": "string",
+    "createdAt": "string",
+    "deletedForEveryone": "boolean",
+    "imageUrl": "string",
+    "productId": "null",
+    "productName": "null",
+    "receiver": "string",
+    "replyTo": "null",
+    "sender": "string",
+    "status": "string",
+    "text": "string",
+    "type": "string",
+    "updatedAt": "string",
+  },
+  "success": "boolean",
+}
+`;
+
+exports[`POST /api/messages/start creates a conversation plus an automatic "interested" message 1`] = `
+{
+  "data": {
+    "__v": "number",
+    "_id": "string",
+    "clearedAt": {},
+    "createdAt": "string",
+    "hiddenFor": [],
+    "lastMessage": "string",
+    "lastMessageAt": "string",
+    "participants": [
+      {
+        "_id": "string",
+        "avatar": "string",
+        "isVerified": "boolean",
+        "name": "string",
+      },
+    ],
+    "product": {
+      "_id": "string",
+      "images": [
+        "string",
+      ],
+      "price": "number",
+      "status": "string",
+      "title": "string",
+    },
+    "unreadCounts": {
+      "6b152578f1cbbe2a808cde77": "number",
+      "6b152578f1cbbe2a808cde78": "number",
+    },
+    "updatedAt": "string",
+  },
+  "success": "boolean",
+}
+`;
