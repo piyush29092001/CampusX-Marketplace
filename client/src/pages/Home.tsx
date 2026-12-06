@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import type { Product, ProductListResponse } from '../types/api';
 
 const Home = () => {
     const navigate = useNavigate();
-    const [products, setProducts] = useState([]);
+    const [products, setProducts] = useState<Product[]>([]);
 
     useEffect(() => {
         const fetchProducts = async () => {
             try {
                 const res = await fetch(import.meta.env.VITE_API_URL + '/api/products?limit=2');
-                const data = await res.json();
+                const data = (await res.json()) as ProductListResponse;
                 if (res.ok && data.success) {
                     setProducts(data.data);
                 }

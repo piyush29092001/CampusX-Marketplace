@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { decodeToken } from '../utils/token';
+import type { ApiData, Conversation, Product } from '../types/api';
+
+type LoadError = 'AUTHENTICATION_REQUIRED' | 'PRODUCT_NOT_FOUND' | 'NETWORK_ERROR' | 'SERVER_ERROR';
 
 const ProductDetails = () => {
     const navigate = useNavigate();
     const { id } = useParams();
-    const [product, setProduct] = useState(null);
+    const [product, setProduct] = useState<Product | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<LoadError | null>(null);
     const [mainImage, setMainImage] = useState('');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
@@ -14,12 +18,12 @@ const ProductDetails = () => {
         const fetchProduct = async () => {
             try {
                 // If it's a mock ID from an unmigrated component, handle it gracefully
-                if (id.length < 24) {
+                if (!id || id.length < 24) {
                     throw new Error("Invalid Product ID.");
                 }
 
                 const res = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${id}`);
-                const data = await res.json();
+                const data = (await res.json()) as ApiData<Product>;
                 if (res.ok && data.success) {
                     setProduct(data.data);
                     if (data.data.images && data.data.images.length > 0) {
@@ -28,14 +32,15 @@ const ProductDetails = () => {
                 } else {
                     if (res.status === 401) throw new Error('AUTHENTICATION_REQUIRED');
                     if (res.status === 404) throw new Error('PRODUCT_NOT_FOUND');
-                    throw new Error(data.error || 'SERVER_ERROR');
+                    throw new Error((!data.success && data.error) || 'SERVER_ERROR');
                 }
             } catch (err) {
-                console.error("Product Load Error:", err.message);
-                if (err.message === 'Failed to fetch') {
+                const message = err instanceof Error ? err.message : String(err);
+                console.error("Product Load Error:", message);
+                if (message === 'Failed to fetch') {
                     setError('NETWORK_ERROR');
-                } else if (['AUTHENTICATION_REQUIRED', 'PRODUCT_NOT_FOUND'].includes(err.message)) {
-                    setError(err.message);
+                } else if (message === 'AUTHENTICATION_REQUIRED' || message === 'PRODUCT_NOT_FOUND') {
+                    setError(message);
                 } else {
                     setError('SERVER_ERROR');
                 }
@@ -70,9 +75,10 @@ const ProductDetails = () => {
         try {
             const token = localStorage.getItem('lumina_token');
             if (!token) return false;
-            const tokenPayload = JSON.parse(atob(token.split('.')[1]));
-            return tokenPayload.id === product.seller._id;
-        } catch (e) { return false; }
+            // TS caught: seller is null when the seller's account was deleted
+            // (the old code threw here and the catch returned false; same result).
+            return decodeToken(token).id === product.seller?._id;
+        } catch { return false; }
     })();
 
     const handleContactSeller = async () => {
@@ -102,7 +108,7 @@ const ProductDetails = () => {
             });
 
             console.log('[PING_SELLER] response status:', res.status);
-            const data = await res.json();
+            const data = (await res.json()) as ApiData<Conversation>;
             console.log('[PING_SELLER] response data:', data);
 
             if (data.success) {
@@ -197,7 +203,7 @@ const ProductDetails = () => {
                                                         method: 'DELETE',
                                                         headers: { 'Authorization': `Bearer ${token}` }
                                                     });
-                                                    const data = await res.json();
+                                                    const data = (await res.json()) as ApiData<unknown>;
                                                     if (data.success) {
                                                         alert('LISTING DELETED ✓');
                                                         navigate('/profile');

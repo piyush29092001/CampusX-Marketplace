@@ -2,7 +2,19 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, Heart } from 'lucide-react';
 
-const ProductCard = ({ product }) => {
+/** Card for the (currently unused) home/Trending mock data. */
+export interface ProductCardData {
+    id: number;
+    title: string;
+    price: number;
+    condition: string;
+    category: string;
+    seller: string;
+    college: string;
+    image: string;
+}
+
+const ProductCard = ({ product }: { product: ProductCardData }) => {
     return (
         <div className="group bg-white dark:bg-gray-900 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
             <div className="relative h-[240px] flex items-center justify-center bg-gray-100 dark:bg-gray-800 overflow-hidden">

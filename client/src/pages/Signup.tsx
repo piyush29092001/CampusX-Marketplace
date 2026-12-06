@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import type { ApiMessage, AuthTokenResponse } from '../types/api';
 import { auth, provider } from '../firebase';
 import { signInWithPopup } from 'firebase/auth';
 import useStore from '../store/useStore';
@@ -21,7 +22,7 @@ const Signup = () => {
         special: false
     });
 
-    const handleChange = (e) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         setFormData({ ...formData, [name]: value });
 
@@ -50,18 +51,18 @@ const Signup = () => {
                 body: JSON.stringify({ idToken })
             });
             const text = await res.text();
-            let data = {};
+            let data: AuthTokenResponse | undefined;
             if (text) {
-                try { data = JSON.parse(text); } catch { throw new Error("Invalid server response"); }
+                try { data = JSON.parse(text) as typeof data; } catch { throw new Error("Invalid server response"); }
             } else {
                 throw new Error("Empty server response.");
             }
-            if (data.success) {
+            if (data?.success) {
                 login(data.token);
                 setUser(data.user);
                 navigate('/');
             } else {
-                console.error("Google Signup Server Rejection:", data.error);
+                console.error("Google Signup Server Rejection:", data?.error);
                 toast.error("We couldn't create your account. Please try again.");
             }
         } catch (err) {
@@ -70,7 +71,7 @@ const Signup = () => {
         }
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!isPasswordValid) {
             toast.error('Password does not meet requirements.');
@@ -84,18 +85,18 @@ const Signup = () => {
                 body: JSON.stringify(formData)
             });
             const text = await res.text();
-            let data = {};
+            let data: ApiMessage | undefined;
             if (text) {
-                try { data = JSON.parse(text); } catch { throw new Error("Invalid server response"); }
+                try { data = JSON.parse(text) as typeof data; } catch { throw new Error("Invalid server response"); }
             } else {
                 throw new Error("Empty server response.");
             }
-            if (data.success) {
+            if (data?.success) {
                 toast.success(data.message, { id: 'reg' });
                 navigate(`/verify?email=${encodeURIComponent(formData.email)}`);
             } else {
-                console.error("Signup Server Rejection:", data.error || data.message);
-                if (data.code === 'EMAIL_DELIVERY_FAILED') {
+                console.error("Signup Server Rejection:", data?.error || data?.message);
+                if (data?.code === 'EMAIL_DELIVERY_FAILED') {
                     toast.error('We could not send a verification email to that address. Please verify it and try again.', { id: 'reg', duration: 5000 });
                 } else {
                     toast.error("We couldn't create your account. Please try again.", { id: 'reg' });
@@ -107,7 +108,7 @@ const Signup = () => {
         }
     };
 
-    const validateClass = (isValid) => isValid ? 'text-primary' : 'text-on-surface-variant';
+    const validateClass = (isValid: boolean) => isValid ? 'text-primary' : 'text-on-surface-variant';
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4 md:p-8 bg-surface-container-low dotted-grid">

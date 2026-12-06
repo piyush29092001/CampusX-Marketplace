@@ -1,10 +1,39 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, Send, FileImage, ShieldCheck, Smile, X, ArrowDown, Trash2, Reply } from 'lucide-react';
-import { getSocket, disconnectSocket } from '../services/socket';
-import EmojiPicker from 'emoji-picker-react';
+import { getSocket } from '../services/socket';
+import EmojiPicker, { Theme } from 'emoji-picker-react';
+import type { EmojiClickData } from 'emoji-picker-react';
+import type { ApiData, ChatUser, Conversation, Id, Message, MessageStatus, ReplyPreview, SendMessageResponse } from '../types/api';
+import { decodeToken } from '../utils/token';
 
-const getAvatarColor = (name) => {
+/**
+ * A message as this page holds it: server messages plus optimistic ones
+ * (status 'sending'/'failed', no product context yet, replyTo = the full message being replied to).
+ */
+type ChatMessage = Omit<Message, 'status' | 'replyTo' | 'deletedForEveryone' | 'productId' | 'productName'> & {
+    status: MessageStatus | 'sending' | 'failed';
+    replyTo: Id | ReplyPreview | ChatMessage | null;
+    deletedForEveryone?: boolean;
+    productId?: Id | null;
+    productName?: string | null;
+    optimistic?: boolean;
+    read?: boolean;
+};
+
+/**
+ * replyTo is a populated object when history is loaded, but only an id string right after
+ * sending or when it arrives over the socket. A string has no preview fields, so it renders
+ * as an empty preview, same as before the TypeScript migration (known bug, fixed later).
+ */
+const replyOf = (replyTo: ChatMessage['replyTo']): Partial<ReplyPreview> =>
+    replyTo && typeof replyTo === 'object' ? replyTo : {};
+
+/** Newest conversation first. */
+const byLatest = (a: Conversation, b: Conversation) =>
+    new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+
+const getAvatarColor = (name?: string) => {
     const defaultName = name || 'User';
     const colors = ['#DDE7FF', '#E4D9FF', '#D8F3E4', '#FFE2D2', '#FFF0B8', '#D9F0F5', '#F1D9E8'];
     let hash = 0;
@@ -18,32 +47,33 @@ const getAvatarColor = (name) => {
 const Messages = () => {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const [conversations, setConversations] = useState([]);
-    const [activeChat, setActiveChat] = useState(null);
-    const [messages, setMessages] = useState([]);
+    const [conversations, setConversations] = useState<Conversation[]>([]);
+    const [activeChat, setActiveChat] = useState<Conversation | null>(null);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [text, setText] = useState('');
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-    const [remoteTyping, setRemoteTyping] = useState({});
-    const [imagePreview, setImagePreview] = useState(null);
+    const [remoteTyping, setRemoteTyping] = useState<Record<Id, boolean>>({});
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [newMessagesCount, setNewMessagesCount] = useState(0);
 
     // Lightbox & Delete & Reply UX
-    const [lightboxImage, setLightboxImage] = useState(null);
-    const [replyingTo, setReplyingTo] = useState(null);
+    const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+    const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
     const [confirmDeleteChat, setConfirmDeleteChat] = useState(false);
-    const [confirmDeleteMsg, setConfirmDeleteMsg] = useState(null);
+    const [confirmDeleteMsg, setConfirmDeleteMsg] = useState<Id | null>(null);
 
     const token = localStorage.getItem('lumina_token');
-    const myId = token ? JSON.parse(atob(token.split('.')[1])).id : null;
+    // '' when logged out (the page redirects to /login in that case).
+    const myId: Id = token ? decodeToken(token).id : '';
 
-    const scrollContainerRef = useRef(null);
-    const fileInputRef = useRef(null);
-    const emojiContainerRef = useRef(null);
-    let typingTimeout = useRef(null);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const emojiContainerRef = useRef<HTMLDivElement>(null);
+    const typingTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const activeChatRef = useRef(activeChat);
     const isAtBottomRef = useRef(true);
-    const messageRefs = useRef({});
+    const messageRefs = useRef<Record<Id, HTMLDivElement | null>>({});
 
     useEffect(() => {
         activeChatRef.current = activeChat;
@@ -51,8 +81,8 @@ const Messages = () => {
 
     // Handle Emoji Picker Outside Click
     useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (emojiContainerRef.current && !emojiContainerRef.current.contains(e.target)) {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (emojiContainerRef.current && !emojiContainerRef.current.contains(e.target as Node)) {
                 setShowEmojiPicker(false);
             }
         };
@@ -70,15 +100,16 @@ const Messages = () => {
         }
     };
 
-    const scrollToMessage = (msgId) => {
+    const scrollToMessage = (msgId?: Id) => {
+        if (!msgId) return;
         const el = messageRefs.current[msgId];
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
     };
 
-    const handleScroll = (e) => {
-        const { scrollTop, clientHeight, scrollHeight } = e.target;
+    const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+        const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
         const atBottom = scrollHeight - scrollTop - clientHeight < 50;
         isAtBottomRef.current = atBottom;
         if (atBottom) {
@@ -86,12 +117,12 @@ const Messages = () => {
         }
     };
 
-    const getOtherParticipant = (participants) => {
+    const getOtherParticipant = (participants?: ChatUser[]): ChatUser | null => {
         if (!participants || !myId) return null;
         return participants.find(p => p._id && p._id.toString() !== myId.toString()) || participants[0];
     };
 
-    const getSafeName = (user) => {
+    const getSafeName = (user?: ChatUser | null) => {
         if (typeof user?.name === 'string') return user.name;
         return 'UNKNOWN USER';
     };
@@ -108,7 +139,7 @@ const Messages = () => {
             const res = await fetch(import.meta.env.VITE_API_URL + '/api/messages/conversations', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            const data = await res.json();
+            const data: ApiData<Conversation[]> = await res.json();
             if (data.success) {
                 const preselectId = searchParams.get('conversationId');
                 setConversations(data.data);
@@ -131,7 +162,7 @@ const Messages = () => {
         };
         loadConversations();
 
-        const handleNewMessage = (msg) => {
+        const handleNewMessage = (msg: Message) => {
             socket.emit('message_delivered', { messageId: msg._id, conversationId: msg.conversation, senderId: msg.sender });
 
             if (activeChatRef.current && msg.conversation === activeChatRef.current._id) {
@@ -157,18 +188,18 @@ const Messages = () => {
                             };
                         }
                         return c;
-                    }).sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt));
+                    }).sort(byLatest);
                 });
             }
         };
 
-        const handleMessageSent = (msg) => {
+        const handleMessageSent = () => {
             // [DEPRECATION NOTICE]
             // We are using HTTP POST for message saving now, which handles its own optimistic rendering replacement.
             // Leaving this socket hook empty to prevent double-firing replacement logic if the socket works.
         };
 
-        const handleConversationUpdated = (updatedConvo) => {
+        const handleConversationUpdated = (updatedConvo: Conversation) => {
             setConversations(prev => {
                 const map = prev.map(c => {
                     if (c._id === updatedConvo._id) {
@@ -186,15 +217,15 @@ const Messages = () => {
                     return c;
                 });
                 if (!prev.find(c => c._id === updatedConvo._id)) map.push(updatedConvo);
-                return map.sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt));
+                return map.sort(byLatest);
             });
 
             if (activeChatRef.current && updatedConvo._id === activeChatRef.current._id) {
-                setActiveChat(prev => ({ ...prev, unreadCounts: { ...prev.unreadCounts, [myId]: 0 } }));
+                setActiveChat(prev => prev && ({ ...prev, unreadCounts: { ...prev.unreadCounts, [myId]: 0 } }));
             }
         };
 
-        const handleMessageStatus = ({ messageId, conversationId, status }) => {
+        const handleMessageStatus = ({ messageId, conversationId, status }: { messageId?: Id; conversationId?: Id; status: MessageStatus }) => {
             if (activeChatRef.current && activeChatRef.current._id === conversationId) {
                 setMessages(prev => prev.map(m => {
                     if (status === 'read' && m.status !== 'read') return { ...m, status: 'read', read: true };
@@ -204,7 +235,7 @@ const Messages = () => {
             }
         };
 
-        const handleMessageDeleted = ({ messageId, conversationId }) => {
+        const handleMessageDeleted = ({ messageId, conversationId }: { messageId: Id; conversationId: Id }) => {
             if (activeChatRef.current && activeChatRef.current._id === conversationId) {
                 setMessages(prev => prev.map(m =>
                     m._id === messageId ? { ...m, deletedForEveryone: true, text: '', imageUrl: '' } : m
@@ -212,11 +243,11 @@ const Messages = () => {
             }
         };
 
-        const handleTypingStart = ({ senderId, conversationId }) => {
+        const handleTypingStart = ({ conversationId }: { conversationId: Id }) => {
             setRemoteTyping(prev => ({ ...prev, [conversationId]: true }));
         };
 
-        const handleTypingStop = ({ senderId, conversationId }) => {
+        const handleTypingStop = ({ conversationId }: { conversationId: Id }) => {
             setRemoteTyping(prev => ({ ...prev, [conversationId]: false }));
         };
 
@@ -249,7 +280,7 @@ const Messages = () => {
             const res = await fetch(`${import.meta.env.VITE_API_URL}/api/messages/${activeChatId}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            const data = await res.json();
+            const data: ApiData<Message[]> = await res.json();
             if (data.success) {
                 setMessages(data.data);
 
@@ -270,7 +301,7 @@ const Messages = () => {
         setReplyingTo(null);
     }, [activeChatId, token]);
 
-    const handleInput = (e) => {
+    const handleInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         setText(e.target.value);
         const socket = getSocket();
         if (!socket || !activeChat) return;
@@ -286,7 +317,7 @@ const Messages = () => {
         }, 1500);
     };
 
-    const handleSendMessage = async (e) => {
+    const handleSendMessage = async (e?: React.FormEvent) => {
         e?.preventDefault();
         const socket = getSocket(); // We still get the socket to emit tracking stuff if possible
         if ((!text.trim() && !imagePreview) || !activeChat) return;
@@ -297,7 +328,7 @@ const Messages = () => {
         const msgPayload = {
             conversationId: activeChat._id,
             receiverId: receiver._id,
-            type: imagePreview ? 'image' : 'text',
+            type: imagePreview ? 'image' as const : 'text' as const,
             text: text.trim(),
             imageUrl: imagePreview || '',
             replyTo: replyingTo ? replyingTo._id : null,
@@ -340,18 +371,19 @@ const Messages = () => {
                 body: JSON.stringify(msgPayload)
             });
 
-            const data = await res.json();
+            const data: SendMessageResponse = await res.json();
 
             if (data.success) {
                 // Swap the Fake Optimistic string with Real Document
                 setMessages(prev => prev.map(m => m._id === optimisticMsgId ? data.data : m));
 
                 // Keep the Realtime Conversation Banner array perfectly updated natively
-                if (data.conversation) {
+                const updated = data.conversation;
+                if (updated) {
                     setConversations(prev => {
-                        const map = prev.map(c => c._id === data.conversation._id ? { ...c, ...data.conversation } : c);
-                        if (!prev.find(c => c._id === data.conversation._id)) map.push(data.conversation);
-                        return map.sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt));
+                        const map = prev.map(c => c._id === updated._id ? { ...c, ...updated } : c);
+                        if (!prev.find(c => c._id === updated._id)) map.push(updated);
+                        return map.sort(byLatest);
                     });
                 }
             } else {
@@ -366,12 +398,13 @@ const Messages = () => {
     };
 
     const handleDeleteConversation = async () => {
+        if (!activeChat) return;
         try {
             const res = await fetch(`${import.meta.env.VITE_API_URL}/api/messages/conversations/${activeChat._id}`, {
                 method: 'DELETE',
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            const data = await res.json();
+            const data: ApiData<unknown> = await res.json();
             if (data.success) {
                 setConversations(prev => prev.filter(c => c._id !== activeChat._id));
                 setActiveChat(null);
@@ -387,7 +420,7 @@ const Messages = () => {
         }
     };
 
-    const handleDeleteMessage = async (msgId) => {
+    const handleDeleteMessage = async (msgId: Id) => {
         try {
             await fetch(`${import.meta.env.VITE_API_URL}/api/messages/${msgId}`, {
                 method: 'DELETE',
@@ -400,8 +433,8 @@ const Messages = () => {
             setConfirmDeleteMsg(null);
 
             const socket = getSocket();
-            const receiver = getOtherParticipant(activeChat.participants);
-            if (socket && receiver) {
+            const receiver = getOtherParticipant(activeChat?.participants);
+            if (socket && receiver && activeChat) {
                 socket.emit('delete_message', { messageId: msgId, conversationId: activeChat._id, receiverId: receiver._id });
             }
         } catch (e) {
@@ -409,18 +442,18 @@ const Messages = () => {
         }
     };
 
-    const handleImageUpload = (e) => {
-        const file = e.target.files[0];
+    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
         if (!file) return;
         if (file.size > 5 * 1024 * 1024) return alert("Please choose an image under 5 MB.");
         const reader = new FileReader();
         reader.onloadend = () => {
-            setImagePreview(reader.result);
+            setImagePreview(reader.result as string);
         };
         reader.readAsDataURL(file);
     };
 
-    const renderStatus = (msg) => {
+    const renderStatus = (msg: ChatMessage) => {
         if (msg.status === 'failed') return 'FAIL';
         if (msg.optimistic) return 'SENDING...';
         if (msg.status === 'read' || msg.read) return '✓✓';
@@ -534,7 +567,7 @@ const Messages = () => {
                                     </div>
                                     <div className="flex items-center space-x-2 relative">
                                         {activeChat.product && (
-                                            <button onClick={() => navigate(`/product/${activeChat.product._id}`)} className="px-4 py-2 border border-[#17172A] text-[#1b1b24] font-bold text-xs uppercase tracking-widest hover:bg-[#250fc2] hover:text-white hover:border-[#250fc2] hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[2px_2px_0px_#17172A] transition-all hidden sm:block">
+                                            <button onClick={() => navigate(`/product/${activeChat.product?._id}`)} className="px-4 py-2 border border-[#17172A] text-[#1b1b24] font-bold text-xs uppercase tracking-widest hover:bg-[#250fc2] hover:text-white hover:border-[#250fc2] hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[2px_2px_0px_#17172A] transition-all hidden sm:block">
                                                 VIEW_LISTING
                                             </button>
                                         )}
@@ -569,7 +602,7 @@ const Messages = () => {
                                                     </div>
                                                 )}
                                                 {msg.sender === myId ? (
-                                                    <div className="flex items-end justify-end space-x-4 relative z-10 w-full group/msg" ref={el => messageRefs.current[msg._id] = el}>
+                                                    <div className="flex items-end justify-end space-x-4 relative z-10 w-full group/msg" ref={el => { messageRefs.current[msg._id] = el; }}>
                                                         <div className="flex flex-col items-end opacity-0 group-hover/msg:opacity-100 transition-opacity space-y-1 pb-4 pr-2">
                                                             {!msg.deletedForEveryone && (
                                                                 <>
@@ -592,9 +625,9 @@ const Messages = () => {
 
                                                         <div className="bg-[#250fc2] border border-[#17172A] text-white p-4 max-w-[85%] sm:max-w-[70%] shadow-hard cursor-pointer" onClick={() => scrollToMessage(msg._id)}>
                                                             {msg.replyTo && (
-                                                                <div className="text-[11px] bg-[#1a0a8f] border-l-2 border-white p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(msg.replyTo._id); }}>
-                                                                    <b>{msg.replyTo.sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                                    {msg.replyTo.deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (msg.replyTo.imageUrl ? '[ IMAGE ]' : msg.replyTo.text)}
+                                                                <div className="text-[11px] bg-[#1a0a8f] border-l-2 border-white p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(replyOf(msg.replyTo)._id); }}>
+                                                                    <b>{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                                    {replyOf(msg.replyTo).deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
                                                                 </div>
                                                             )}
                                                             {msg.deletedForEveryone ? (
@@ -612,12 +645,12 @@ const Messages = () => {
                                                         </div>
                                                     </div>
                                                 ) : (
-                                                    <div key={msg._id || i} className="flex items-end space-x-4 relative z-10 group/msg" ref={el => messageRefs.current[msg._id] = el}>
+                                                    <div key={msg._id || i} className="flex items-end space-x-4 relative z-10 group/msg" ref={el => { messageRefs.current[msg._id] = el; }}>
                                                         <div className="bg-white border border-[#17172A] text-[#1b1b24] p-4 max-w-[85%] sm:max-w-[70%] shadow-hard cursor-pointer" onClick={() => scrollToMessage(msg._id)}>
                                                             {msg.replyTo && (
-                                                                <div className="text-[11px] bg-[#f5f2ff] border-l-2 border-[#250fc2] p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(msg.replyTo._id); }}>
-                                                                    <b>{msg.replyTo.sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                                    {msg.replyTo.deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (msg.replyTo.imageUrl ? '[ IMAGE ]' : msg.replyTo.text)}
+                                                                <div className="text-[11px] bg-[#f5f2ff] border-l-2 border-[#250fc2] p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(replyOf(msg.replyTo)._id); }}>
+                                                                    <b>{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                                    {replyOf(msg.replyTo).deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
                                                                 </div>
                                                             )}
                                                             {msg.deletedForEveryone ? (
@@ -671,7 +704,7 @@ const Messages = () => {
                                 <div className="p-4 border-t border-[#17172A] bg-white flex flex-col z-10 relative w-full">
                                     {showEmojiPicker && (
                                         <div ref={emojiContainerRef} className="absolute bottom-full mb-2 left-4 z-50 shadow-hard border border-[#17172A] animate-in slide-in-from-bottom-2 fade-in">
-                                            <EmojiPicker onEmojiClick={(e) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme="dark" />
+                                            <EmojiPicker onEmojiClick={(e: EmojiClickData) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme={Theme.DARK} />
                                         </div>
                                     )}
 
@@ -825,7 +858,7 @@ const Messages = () => {
 
                         {/* Product Context Banner */}
                         {activeChat.product && (
-                            <div className="shrink-0 px-4 py-2 bg-[#f5f2ff] border-b border-[#17172A] flex justify-between items-center text-[11px] uppercase z-30" onClick={() => navigate(`/product/${activeChat.product._id}`)}>
+                            <div className="shrink-0 px-4 py-2 bg-[#f5f2ff] border-b border-[#17172A] flex justify-between items-center text-[11px] uppercase z-30" onClick={() => navigate(`/product/${activeChat.product?._id}`)}>
                                 <span className="truncate text-[#1b1b24] font-bold">REF: {activeChat.product.title}</span>
                                 <span className="material-symbols-outlined text-[#250fc2] shrink-0" style={{ fontSize: '18px', fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24" }}>open_in_new</span>
                             </div>
@@ -865,8 +898,8 @@ const Messages = () => {
                                         <div className="bg-[#250fc2] border border-[#17172A] p-3 text-[14px] text-white shadow-[4px_4px_0_#17172A]">
                                             {msg.replyTo && (
                                                 <div className="text-[11px] bg-[#1a0a8f] border-l-2 border-white p-2 mb-2 truncate max-w-full italic overflow-hidden">
-                                                    <b className="uppercase">{msg.replyTo.sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                    {msg.replyTo.deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (msg.replyTo.imageUrl ? '[ IMAGE ]' : msg.replyTo.text)}
+                                                    <b className="uppercase">{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                    {replyOf(msg.replyTo).deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
                                                 </div>
                                             )}
                                             {msg.deletedForEveryone ? (
@@ -896,8 +929,8 @@ const Messages = () => {
                                         <div className="bg-[#efecf9] border border-[#d1ccf0] p-3 text-[14px] text-[#1b1b24] shadow-[4px_4px_0_#17172A]">
                                             {msg.replyTo && (
                                                 <div className="text-[11px] bg-[#fcf8ff] border-l-2 border-[#1b1b24] p-2 mb-2 truncate max-w-full italic overflow-hidden">
-                                                    <b className="uppercase">{msg.replyTo.sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                    {msg.replyTo.deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (msg.replyTo.imageUrl ? '[ IMAGE ]' : msg.replyTo.text)}
+                                                    <b className="uppercase">{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                    {replyOf(msg.replyTo).deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
                                                 </div>
                                             )}
                                             {msg.deletedForEveryone ? (
@@ -933,7 +966,7 @@ const Messages = () => {
                         <div className="shrink-0 w-full z-50 bg-[#fcf8ff] flex flex-col relative">
                             {showEmojiPicker && (
                                 <div ref={emojiContainerRef} className="absolute bottom-full right-2 mb-2 border border-[#17172A] shadow-[4px_4px_0_#17172A] z-[60]">
-                                    <EmojiPicker onEmojiClick={(e) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme="dark" width={300} height={350} />
+                                    <EmojiPicker onEmojiClick={(e: EmojiClickData) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme={Theme.DARK} width={300} height={350} />
                                 </div>
                             )}
 

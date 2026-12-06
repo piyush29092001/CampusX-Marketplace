@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { auth, provider } from '../firebase';
 import { signInWithPopup } from 'firebase/auth';
 import useStore from '../store/useStore';
+import type { AuthTokenResponse } from '../types/api';
 
 const Login = () => {
     const { login, setUser } = useStore();
@@ -21,10 +22,10 @@ const Login = () => {
                 body: JSON.stringify({ idToken })
             });
             const text = await res.text();
-            let data = {};
+            let data: AuthTokenResponse | undefined;
             if (text) {
                 try {
-                    data = JSON.parse(text);
+                    data = JSON.parse(text) as typeof data;
                 } catch {
                     throw new Error("Invalid server response");
                 }
@@ -32,12 +33,12 @@ const Login = () => {
                 throw new Error("Empty server response");
             }
 
-            if (data.success) {
+            if (data?.success) {
                 login(data.token);
                 setUser(data.user);
                 navigate('/');
             } else {
-                console.error("Google Auth Server Rejection:", data.error);
+                console.error("Google Auth Server Rejection:", data?.error);
                 toast.error('Your login details could not be verified. Please try again.', { duration: 4000 });
             }
         } catch (err) {
@@ -46,7 +47,7 @@ const Login = () => {
         }
     };
 
-    const handleLogin = async (e) => {
+    const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         toast.loading('Authenticating...', { id: 'login' });
         try {
@@ -57,10 +58,10 @@ const Login = () => {
             });
 
             const text = await res.text();
-            let data = {};
+            let data: AuthTokenResponse | undefined;
             if (text) {
                 try {
-                    data = JSON.parse(text);
+                    data = JSON.parse(text) as typeof data;
                 } catch {
                     throw new Error("Invalid server response");
                 }
@@ -68,19 +69,19 @@ const Login = () => {
                 throw new Error("Empty server response");
             }
 
-            if (data.success) {
+            if (data?.success) {
                 toast.success('Login successful.', { id: 'login' });
                 login(data.token);
                 setUser(data.user);
                 navigate('/');
             } else {
                 // Handle Google-only account trying password login
-                if (data.error === 'AUTH_PROVIDER_GOOGLE') {
+                if (data?.error === 'AUTH_PROVIDER_GOOGLE') {
                     toast.error('This account uses Google Sign-In. Please continue with Google.', { id: 'login', duration: 5000 });
                 } else {
-                    console.error("Login Server Rejection:", data.error || data.message);
+                    console.error("Login Server Rejection:", data?.error || data?.message);
                     toast.error('Login failed. Please try again in a moment.', { id: 'login' });
-                    if (data.error === 'EMAIL_NOT_VERIFIED') {
+                    if (data?.error === 'EMAIL_NOT_VERIFIED') {
                         navigate(`/verify?email=${encodeURIComponent(email)}`);
                     }
                 }

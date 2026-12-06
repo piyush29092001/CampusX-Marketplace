@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import type { ApiMessage } from '../types/api';
 
 const Verify = () => {
     const navigate = useNavigate();
@@ -8,7 +9,7 @@ const Verify = () => {
 
     // 6-digit OTP state
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
-    const inputRefs = useRef([]);
+    const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
     const [email, setEmail] = useState('');
     const [cooldown, setCooldown] = useState(0);
@@ -24,7 +25,7 @@ const Verify = () => {
     }, [location, navigate]);
 
     useEffect(() => {
-        let timer;
+        let timer: ReturnType<typeof setInterval> | undefined;
         if (cooldown > 0) {
             timer = setInterval(() => {
                 setCooldown(prev => prev - 1);
@@ -33,7 +34,7 @@ const Verify = () => {
         return () => clearInterval(timer);
     }, [cooldown]);
 
-    const handleOtpChange = (index, value) => {
+    const handleOtpChange = (index: number, value: string) => {
         const digit = value.replace(/\D/g, '');
         if (!digit && value !== '') return;
 
@@ -42,14 +43,14 @@ const Verify = () => {
         setOtp(newOtp);
 
         if (digit && index < 5) {
-            inputRefs.current[index + 1].focus();
+            inputRefs.current[index + 1]?.focus();
         }
     };
 
-    const handleKeyDown = (index, e) => {
+    const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Backspace') {
             if (!otp[index] && index > 0) {
-                inputRefs.current[index - 1].focus();
+                inputRefs.current[index - 1]?.focus();
                 const newOtp = [...otp];
                 newOtp[index - 1] = '';
                 setOtp(newOtp);
@@ -59,13 +60,13 @@ const Verify = () => {
                 setOtp(newOtp);
             }
         } else if (e.key === 'ArrowLeft' && index > 0) {
-            inputRefs.current[index - 1].focus();
+            inputRefs.current[index - 1]?.focus();
         } else if (e.key === 'ArrowRight' && index < 5) {
-            inputRefs.current[index + 1].focus();
+            inputRefs.current[index + 1]?.focus();
         }
     };
 
-    const handlePaste = (e) => {
+    const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
         e.preventDefault();
         const pastedData = e.clipboardData.getData('text/plain');
         const digits = pastedData.replace(/\D/g, '');
@@ -79,17 +80,17 @@ const Verify = () => {
             setOtp(newOtp);
 
             if (maxFill < 6) {
-                inputRefs.current[maxFill].focus();
+                inputRefs.current[maxFill]?.focus();
             } else {
-                inputRefs.current[5].focus();
-                inputRefs.current[5].blur();
+                inputRefs.current[5]?.focus();
+                inputRefs.current[5]?.blur();
             }
         }
     };
 
     const isVerifyDisabled = otp.join('').length !== 6;
 
-    const handleVerify = async (e) => {
+    const handleVerify = async (e?: React.FormEvent<HTMLFormElement>) => {
         if (e) e.preventDefault();
         const fullOtp = otp.join('');
         if (fullOtp.length !== 6) {
@@ -104,17 +105,17 @@ const Verify = () => {
                 body: JSON.stringify({ email, otp: fullOtp })
             });
             const text = await res.text();
-            let data = {};
+            let data: ApiMessage | undefined;
             if (text) {
-                try { data = JSON.parse(text); } catch { throw new Error("Invalid server response"); }
+                try { data = JSON.parse(text) as typeof data; } catch { throw new Error("Invalid server response"); }
             } else {
                 throw new Error("Empty server response");
             }
-            if (data.success) {
+            if (data?.success) {
                 toast.success('EMAIL VERIFIED ✓', { id: 'verify' });
                 setTimeout(() => navigate('/login'), 1500);
             } else {
-                console.error("Verification Server Rejection:", data.error || data.message);
+                console.error("Verification Server Rejection:", data?.error || data?.message);
                 toast.error('We could not verify your code. Please try again.', { id: 'verify' });
             }
         } catch (error) {
@@ -134,20 +135,20 @@ const Verify = () => {
                 body: JSON.stringify({ email })
             });
             const text = await res.text();
-            let data = {};
+            let data: ApiMessage | undefined;
             if (text) {
-                try { data = JSON.parse(text); } catch { throw new Error("Invalid server response"); }
+                try { data = JSON.parse(text) as typeof data; } catch { throw new Error("Invalid server response"); }
             } else {
                 throw new Error("Empty server response");
             }
-            if (data.success) {
+            if (data?.success) {
                 toast.success('NEW VERIFICATION CODE SENT', { id: 'resend' });
                 setCooldown(60);
                 setOtp(['', '', '', '', '', '']);
-                inputRefs.current[0].focus();
+                inputRefs.current[0]?.focus();
             } else {
-                console.error("Resend OTP Server Rejection:", data.error || data.message);
-                if (data.code === 'EMAIL_DELIVERY_FAILED') {
+                console.error("Resend OTP Server Rejection:", data?.error || data?.message);
+                if (data?.code === 'EMAIL_DELIVERY_FAILED') {
                     toast.error('We could not send a verification email to that address. Please try again later.', { id: 'resend', duration: 5000 });
                 } else {
                     toast.error('Something went wrong. Please try again in a moment.', { id: 'resend' });
@@ -183,7 +184,7 @@ const Verify = () => {
                                 {otp.map((digit, i) => (
                                     <input
                                         key={i}
-                                        ref={el => inputRefs.current[i] = el}
+                                        ref={(el) => { inputRefs.current[i] = el; }}
                                         value={digit}
                                         onChange={(e) => handleOtpChange(i, e.target.value)}
                                         onKeyDown={(e) => handleKeyDown(i, e)}

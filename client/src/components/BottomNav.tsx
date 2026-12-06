@@ -6,7 +6,7 @@ const BottomNav = () => {
     const location = useLocation();
     const { globalUnread } = useStore(); // If unread is in store, otherwise I'll just skip unread dot here for now to avoid refactoring global state if it's currently local to Navbar
 
-    const isActive = (path) => location.pathname === path;
+    const isActive = (path: string) => location.pathname === path;
 
     return (
         <nav className="fixed bottom-0 left-0 w-full bg-surface border-t border-on-background z-[60] md:hidden pb-[env(safe-area-inset-bottom)]">

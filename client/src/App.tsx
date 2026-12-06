@@ -17,6 +17,7 @@ import useStore from './store/useStore';
 import { Toaster } from 'react-hot-toast';
 import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
+import type { AuthTokenResponse, MeResponse } from './types/api';
 
 function App() {
   const { isDarkMode, login, setUser, setAuthLoading } = useStore();
@@ -42,11 +43,11 @@ function App() {
             headers: { 'Authorization': `Bearer ${existingToken}` }
           });
           const text = await res.text();
-          let data = {};
+          let data: MeResponse | Record<string, never> = {};
           if (text) {
-            try { data = JSON.parse(text); } catch { /* ignore */ }
+            try { data = JSON.parse(text) as MeResponse; } catch { /* ignore */ }
           }
-          if (data.success) {
+          if ('success' in data && data.success) {
             login(existingToken);
             setUser(data.user);
             setAuthLoading(false);
@@ -71,11 +72,11 @@ function App() {
               body: JSON.stringify({ firebaseIdToken: idToken })
             });
             const text = await res.text();
-            let data = {};
+            let data: AuthTokenResponse | Record<string, never> = {};
             if (text) {
-              try { data = JSON.parse(text); } catch { /* ignore */ }
+              try { data = JSON.parse(text) as AuthTokenResponse; } catch { /* ignore */ }
             }
-            if (data.success) {
+            if ('success' in data && data.success) {
               login(data.token);
               setUser(data.user);
             }

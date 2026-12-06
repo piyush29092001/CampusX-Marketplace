@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import type { Product, ProductListResponse } from '../types/api';
 
-const CATEGORIES = {
+const CATEGORIES: Record<string, string[]> = {
     'ALL': [],
     'ELECTRONICS': ['Phones', 'Laptops', 'Tablets', 'Cameras', 'Speakers', 'Headphones/Earphones', 'Smartwatches/Watches', 'Chargers/Power Banks', 'Keyboard/Mouse', 'Calculators', 'Printers', 'Fans/Coolers', 'Other Electronics'],
     'STUDY & ACADEMICS': ['Books', 'Notes', 'Lab Manuals', 'Lab Instruments', 'Engineering Instruments', 'Scientific Instruments', 'Calculators', 'Stationery', 'Drawing/Drafting Tools', 'Competitive Exam Material', 'Study Resources', 'Other Study Items'],
@@ -15,7 +16,7 @@ const Search = () => {
     const [activeCategory, setActiveCategory] = useState('ALL');
     const [activeSubcategory, setActiveSubcategory] = useState('');
     const [keyword, setKeyword] = useState('');
-    const [products, setProducts] = useState([]);
+    const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -63,7 +64,7 @@ const Search = () => {
 
                 const finalUrl = url + params.toString();
                 const res = await fetch(finalUrl);
-                const data = await res.json();
+                const data = (await res.json()) as ProductListResponse;
                 if (res.ok && data.success) {
                     setProducts(data.data);
                 }
@@ -76,7 +77,7 @@ const Search = () => {
         fetchProducts();
     }, [activeCategory, activeSubcategory, keyword]);
 
-    const handleCategoryClick = (cat) => {
+    const handleCategoryClick = (cat: string) => {
         const params = new URLSearchParams(location.search);
         params.delete('subcategory');
 
@@ -88,7 +89,7 @@ const Search = () => {
         navigate(`/search?${params.toString()}`);
     };
 
-    const handleSubcategoryClick = (subcat) => {
+    const handleSubcategoryClick = (subcat: string) => {
         const params = new URLSearchParams(location.search);
         if (subcat === activeSubcategory) {
             params.delete('subcategory'); // toggle off
@@ -116,8 +117,8 @@ const Search = () => {
                         onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                                 const queries = new URLSearchParams(location.search);
-                                if (e.target.value.trim()) {
-                                    queries.set('keyword', e.target.value.trim());
+                                if (e.currentTarget.value.trim()) {
+                                    queries.set('keyword', e.currentTarget.value.trim());
                                 } else {
                                     queries.delete('keyword');
                                 }

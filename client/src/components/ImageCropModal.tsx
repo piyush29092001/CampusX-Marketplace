@@ -1,9 +1,9 @@
 import React, { useState, useCallback } from 'react';
-import Cropper from 'react-easy-crop';
+import Cropper, { type Area, type Point } from 'react-easy-crop';
 import imageCompression from 'browser-image-compression';
 
-const createImage = (url) =>
-    new Promise((resolve, reject) => {
+const createImage = (url: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
         const image = new Image();
         image.addEventListener('load', () => resolve(image));
         image.addEventListener('error', (error) => reject(error));
@@ -11,21 +11,29 @@ const createImage = (url) =>
         image.src = url;
     });
 
-export default function ImageCropModal({ imageSrc, onCropComplete, onClose }) {
-    const [crop, setCrop] = useState({ x: 0, y: 0 });
+interface ImageCropModalProps {
+    /** Data URL of the picked image */
+    imageSrc: string;
+    /** Receives the cropped + compressed image as a data URL */
+    onCropComplete: (croppedDataUrl: string) => void;
+    onClose: () => void;
+}
+
+export default function ImageCropModal({ imageSrc, onCropComplete, onClose }: ImageCropModalProps) {
+    const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
     const [zoom, setZoom] = useState(1);
-    const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
     const [processing, setProcessing] = useState(false);
 
-    const onCropChange = (crop) => {
+    const onCropChange = (crop: Point) => {
         setCrop(crop);
     };
 
-    const onZoomChange = (zoom) => {
+    const onZoomChange = (zoom: number) => {
         setZoom(zoom);
     };
 
-    const onCropCompleteInit = useCallback((croppedArea, croppedAreaPixels) => {
+    const onCropCompleteInit = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
         setCroppedAreaPixels(croppedAreaPixels);
     }, []);
 
@@ -37,6 +45,7 @@ export default function ImageCropModal({ imageSrc, onCropComplete, onClose }) {
             const image = await createImage(imageSrc);
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('Canvas 2D context unavailable');
 
             const bBoxWidth = image.width;
             const bBoxHeight = image.height;
@@ -57,7 +66,7 @@ export default function ImageCropModal({ imageSrc, onCropComplete, onClose }) {
             );
 
             // 2. Blob extraction
-            const blob = await new Promise((resolve) => {
+            const blob = await new Promise<Blob | null>((resolve) => {
                 canvas.toBlob(resolve, 'image/jpeg');
             });
 
@@ -70,12 +79,14 @@ export default function ImageCropModal({ imageSrc, onCropComplete, onClose }) {
                 useWebWorker: true
             };
 
-            const compressedFile = await imageCompression(blob, options);
+            // browser-image-compression is typed for File; a Blob works the same at runtime.
+            const compressedFile = await imageCompression(blob as File, options);
 
             // 4. Return as DataURL to match previous architecture
             const reader = new FileReader();
             reader.onloadend = () => {
-                onCropComplete(reader.result);
+                // readAsDataURL always produces a string result
+                onCropComplete(reader.result as string);
             };
             reader.readAsDataURL(compressedFile);
 
@@ -125,7 +136,8 @@ export default function ImageCropModal({ imageSrc, onCropComplete, onClose }) {
                         step={0.1}
                         aria-labelledby="Zoom"
                         onChange={(e) => {
-                            setZoom(e.target.value)
+                            // TS caught: input values are strings; zoom must be a number for the cropper.
+                            setZoom(Number(e.target.value))
                         }}
                         className="w-full accent-primary bg-technical h-1 cursor-pointer appearance-none outline-none"
                     />

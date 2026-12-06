@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { getSocket } from '../services/socket';
 import useStore from '../store/useStore';
+import { decodeToken } from '../utils/token';
+import type { ApiData, Conversation } from '../types/api';
 
 const Navbar = () => {
     const navigate = useNavigate();
@@ -14,20 +16,20 @@ const Navbar = () => {
         const token = localStorage.getItem('lumina_token');
         if (!token) return;
 
-        let myId;
+        let myId: string;
         try {
-            myId = JSON.parse(atob(token.split('.')[1])).id;
-        } catch (e) { return; }
+            myId = decodeToken(token).id;
+        } catch { return; }
 
         const loadUnread = async () => {
             try {
                 const res = await fetch(import.meta.env.VITE_API_URL + '/api/messages/conversations', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                const json = await res.json();
+                const json = (await res.json()) as ApiData<Conversation[]>;
                 if (json.success) {
                     let total = 0;
-                    json.data.forEach(c => {
+                    json.data.forEach((c) => {
                         total += (c.unreadCounts?.[myId] || 0);
                     });
                     setGlobalUnread(total);
@@ -45,7 +47,7 @@ const Navbar = () => {
             loadUnread();
         };
 
-        const handleNewMessageToast = (msg) => {
+        const handleNewMessageToast = () => {
             if (window.location.pathname !== '/messages') {
                 import('react-hot-toast').then(({ default: toast }) => {
                     toast.success('New message received!', {
@@ -89,8 +91,9 @@ const Navbar = () => {
                                 placeholder="QUERY_MARKET..."
                                 type="text"
                                 onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && e.target.value.trim()) {
-                                        navigate(`/search?keyword=${encodeURIComponent(e.target.value.trim())}`);
+                                    const value = e.currentTarget.value.trim();
+                                    if (e.key === 'Enter' && value) {
+                                        navigate(`/search?keyword=${encodeURIComponent(value)}`);
                                     }
                                 }}
                             />

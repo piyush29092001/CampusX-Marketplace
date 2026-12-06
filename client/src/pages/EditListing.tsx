@@ -1,14 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ImageCropModal from '../components/ImageCropModal';
+import type { ApiData, Product } from '../types/api';
+
+/** Form state: price is kept as the input's string until submit. */
+interface EditForm {
+    title: string;
+    description: string;
+    price: string | number;
+    category: string;
+    condition: string;
+    images: string[];
+}
 
 const EditListing = () => {
     const navigate = useNavigate();
     const { id } = useParams();
     const [loading, setLoading] = useState(true);
-    const fileInputRef = useRef(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const [productData, setProductData] = useState({
+    const [productData, setProductData] = useState<EditForm>({
         title: '',
         description: '',
         price: '',
@@ -17,13 +28,13 @@ const EditListing = () => {
         images: []
     });
 
-    const [cropQueue, setCropQueue] = useState([]);
+    const [cropQueue, setCropQueue] = useState<string[]>([]);
 
     useEffect(() => {
         const fetchProduct = async () => {
             try {
                 const res = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${id}`);
-                const data = await res.json();
+                const data = (await res.json()) as ApiData<Product>;
                 if (data.success) {
                     setProductData({
                         title: data.data.title || '',
@@ -49,13 +60,13 @@ const EditListing = () => {
         fetchProduct();
     }, [id, navigate]);
 
-    const handleDataChange = (e) => {
+    const handleDataChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setProductData({ ...productData, [e.target.name]: e.target.value });
     };
 
-    const handleImageUpload = async (e) => {
-        const files = Array.from(e.target.files);
-        let newQueue = [];
+    const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files ?? []);
+        const newQueue: string[] = [];
         for (let file of files) {
             if (file.size > 10 * 1024 * 1024) {
                 alert(`IMAGE TOO LARGE\nPlease choose an image under 10 MB for ${file.name}.`);
@@ -64,9 +75,9 @@ const EditListing = () => {
             if (productData.images.length + cropQueue.length + newQueue.length >= 5) {
                 break; // Ignore items beyond 5 limit
             }
-            const dataUrl = await new Promise((resolve) => {
+            const dataUrl = await new Promise<string>((resolve) => {
                 const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result);
+                reader.onloadend = () => resolve(reader.result as string);
                 reader.readAsDataURL(file);
             });
             newQueue.push(dataUrl);
@@ -75,7 +86,7 @@ const EditListing = () => {
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
-    const handleCropComplete = (croppedBase64) => {
+    const handleCropComplete = (croppedBase64: string) => {
         setProductData(prev => {
             if (prev.images.length >= 5) return prev;
             return { ...prev, images: [...prev.images, croppedBase64] };
@@ -83,7 +94,7 @@ const EditListing = () => {
         setCropQueue(prev => prev.slice(1));
     };
 
-    const handleRemoveImage = (indexToRemove) => {
+    const handleRemoveImage = (indexToRemove: number) => {
         setProductData(prev => ({
             ...prev,
             images: prev.images.filter((_, i) => i !== indexToRemove)

@@ -2,6 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Upload, AlertCircle, ShieldCheck, CheckSquare, Edit3 } from 'lucide-react';
 import ImageCropModal from '../components/ImageCropModal';
+import type { AnalyzedListing, AnalyzeListingResponse, ApiData, Product } from '../types/api';
+
+type AiStatus = 'IDLE' | 'LOADING' | 'SUCCESS' | 'ERROR';
+
+interface FinalData {
+    condition: string;
+    /** number from the AI, string once the user edits the input */
+    price: string | number;
+    description: string;
+}
 
 const Sell = () => {
     const navigate = useNavigate();
@@ -18,26 +28,27 @@ const Sell = () => {
         additionalInformation: ''
     });
 
-    const [images, setImages] = useState([]);
-    const [pendingCropImage, setPendingCropImage] = useState(null);
+    const [images, setImages] = useState<string[]>([]);
+    const [pendingCropImage, setPendingCropImage] = useState<string | null>(null);
 
-    const [aiStatus, setAiStatus] = useState('IDLE'); // IDLE, LOADING, SUCCESS, ERROR
+    const [aiStatus, setAiStatus] = useState<AiStatus>('IDLE'); // IDLE, LOADING, SUCCESS, ERROR
     const [loadingMessage, setLoadingMessage] = useState('');
-    const [aiResponse, setAiResponse] = useState(null);
+    const [aiResponse, setAiResponse] = useState<AnalyzedListing | null>(null);
     const [aiError, setAiError] = useState('');
 
-    const [finalData, setFinalData] = useState({
+    const [finalData, setFinalData] = useState<FinalData>({
         condition: '',
         price: '',
         description: ''
     });
 
-    const handleProductDataChange = (e) => {
+    const handleProductDataChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         setProductData({ ...productData, [e.target.name]: e.target.value });
     };
 
-    const handleImageUpload = (e) => {
-        const files = Array.from(e.target.files);
+    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const input = e.target;
+        const files = Array.from(input.files ?? []);
         if (files.length > 0) {
             const file = files[0];
             if (file.size > 10 * 1024 * 1024) {
@@ -45,8 +56,8 @@ const Sell = () => {
             }
             const reader = new FileReader();
             reader.onloadend = () => {
-                setPendingCropImage(reader.result);
-                e.target.value = null; // Clear input
+                setPendingCropImage(reader.result as string); // readAsDataURL => string
+                input.value = ''; // Clear input (TS caught: value must be a string, not null)
             };
             reader.readAsDataURL(file);
         }
@@ -89,22 +100,24 @@ const Sell = () => {
 
             clearInterval(messageInterval);
 
-            const data = await res.json();
+            const data = (await res.json()) as AnalyzeListingResponse;
 
-            if (!res.ok || data.success === false) {
-                throw new Error(data.message || 'AI Service block');
+            if (!res.ok || ('success' in data && data.success === false)) {
+                throw new Error(('message' in data && data.message) || 'AI Service block');
             }
 
-            if (data.validProduct === false) {
+            if ('validProduct' in data && data.validProduct === false) {
                 console.error("AI Validation Failed:", data.message);
                 setAiError('We couldn\'t identify this product. Please enter the details manually.');
                 setAiStatus('ERROR');
             } else {
-                setAiResponse(data);
+                // The server's validateAIResponse() guarantees the full shape here.
+                const listing = data as AnalyzedListing;
+                setAiResponse(listing);
                 setFinalData({
-                    condition: data.condition,
-                    price: data.recommendedPrice,
-                    description: data.descriptions.short35
+                    condition: listing.condition,
+                    price: listing.recommendedPrice,
+                    description: listing.descriptions.short35
                 });
                 setAiStatus('SUCCESS');
                 setStep(4);
@@ -152,7 +165,7 @@ const Sell = () => {
                 body: JSON.stringify(payload)
             });
 
-            const data = await res.json();
+            const data = (await res.json()) as ApiData<Product>;
             if (data.success) {
                 navigate('/profile');
             } else {
@@ -392,11 +405,11 @@ const Sell = () => {
                                 <div className="mt-4">
                                     <h3 className="text-[11px] md:text-sm font-bold uppercase tracking-widest border-b border-[#17172A] pb-2 text-[#464555] mb-2 md:mb-4">DESCRIPTION_OPTIONS</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-4">
-                                        {[
+                                        {([
                                             { key: 'short35', label: 'OPTION 01 — 35 WORDS' },
                                             { key: 'medium55', label: 'OPTION 02 — 55 WORDS' },
                                             { key: 'detailed80', label: 'OPTION 03 — 80 WORDS' }
-                                        ].map((opt) => (
+                                        ] as const).map((opt) => (
                                             <div key={opt.key} className={`border ${finalData.description === aiResponse.descriptions[opt.key] ? 'border-[#250fc2] shadow-[4px_4px_0_#250fc2]' : 'border-[#17172A] shadow-[4px_4px_0_#17172A]'} bg-white p-3 md:p-4 flex flex-col gap-3 md:gap-4 cursor-pointer hover:-translate-y-1 hover:-translate-x-1 transition-all`} onClick={() => setFinalData({ ...finalData, description: aiResponse.descriptions[opt.key] })}>
                                                 <div className="flex justify-between items-center border-b border-[#17172A] pb-2">
                                                     <h4 className="text-[10px] md:text-[11px] font-bold uppercase tracking-widest text-[#464555]">{opt.label}</h4>

@@ -1,27 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useStore from '../store/useStore';
+import { decodeToken } from '../utils/token';
+import type { ApiData, DashboardOverview, MyListing } from '../types/api';
 
 const Profile = () => {
     const navigate = useNavigate();
     const { logout } = useStore();
     const [activeTab, setActiveTab] = useState('OVERVIEW');
     const [loading, setLoading] = useState(true);
-    const [dashboardData, setDashboardData] = useState({
+    const [dashboardData, setDashboardData] = useState<DashboardOverview>({
         activeListings: 0,
         totalViews: 0,
         itemsSold: 0,
+        // TS caught: this was missing, so if the dashboard request failed the
+        // "Buyer Inquiries" card rendered the text "undefined".
+        buyerInquiries: 0,
         recentTransactions: []
     });
-    const [myListings, setMyListings] = useState([]);
-    const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+    const [myListings, setMyListings] = useState<MyListing[]>([]);
+    const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
     // Attempt parsing user details safely
     let userName = 'SYSTEM_USER';
     try {
-        const tokenPayload = JSON.parse(atob(localStorage.getItem('lumina_token').split('.')[1]));
+        // getItem() can return null; the old code threw on null.split and fell back below.
+        const tokenPayload = decodeToken(localStorage.getItem('lumina_token') ?? '');
         userName = tokenPayload.email || 'SYSTEM_USER';
-    } catch (e) { }
+    } catch { /* keep SYSTEM_USER */ }
 
     const fetchData = async () => {
         setLoading(true);
@@ -35,8 +41,8 @@ const Profile = () => {
                 fetch(import.meta.env.VITE_API_URL + '/api/products/my-listings', { headers: { 'Authorization': `Bearer ${token}` } })
             ]);
 
-            const overviewData = await overviewRes.json();
-            const listingsData = await listingsRes.json();
+            const overviewData = (await overviewRes.json()) as ApiData<DashboardOverview>;
+            const listingsData = (await listingsRes.json()) as ApiData<MyListing[]>;
 
             if (overviewData.success) setDashboardData(overviewData.data);
             if (listingsData.success) setMyListings(listingsData.data);
@@ -52,14 +58,14 @@ const Profile = () => {
         fetchData();
     }, []); // Run once on mount
 
-    const handleDelete = async (id) => {
+    const handleDelete = async (id: string) => {
         try {
             const token = localStorage.getItem('lumina_token');
             const res = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${id}`, {
                 method: 'DELETE',
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            const data = await res.json();
+            const data = (await res.json()) as ApiData<unknown>;
             if (data.success) {
                 setMyListings(myListings.filter(item => item._id !== id));
                 setDeleteConfirmId(null);
