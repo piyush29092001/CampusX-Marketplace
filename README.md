@@ -91,3 +91,26 @@ npm run dev      # Alternatively: npx nodemon server.js
 cd client
 npm run dev      # Starts Vite on port 5173
 ```
+
+## Running with Docker
+
+One command starts MongoDB, the API (with Socket.IO) and the web client, with no local Node or MongoDB install:
+
+```bash
+docker compose --env-file client/.env up --build
+```
+
+- Web: http://localhost:5173 · API: http://localhost:5000 · MongoDB: localhost:27017
+- `server/.env` supplies API keys (Resend, OpenRouter). It is read at runtime, never copied into an image.
+- `--env-file client/.env` supplies the public Firebase web config for Google sign-in; without it everything else works.
+- **Always local:** compose overrides `MONGO_URI`, the Upstash variables and `JWT_SECRET`, so this stack
+  never touches the production database or rate-limit store, and its tokens are not valid in production.
+- Data is kept in the `mongo-data` volume. `docker compose down` keeps it; `docker compose down -v` deletes it.
+
+| File | What it does |
+|---|---|
+| `server/Dockerfile` | Two stages: compile TypeScript, then a slim image with production dependencies and `dist/` only, running as the non-root `node` user, with a healthcheck. |
+| `client/Dockerfile` | Two stages: Vite build (the `VITE_*` values are build arguments, because they are baked into the JavaScript), then nginx serving the static files. |
+| `client/nginx.conf` | Sends unknown paths to `index.html` (React routes), caches hashed `/assets` files for a year and never caches `index.html`. |
+
+Production still deploys to Vercel; these images are for local development, CI and any future container host.
