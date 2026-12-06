@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Upload, AlertCircle, ShieldCheck, CheckSquare, Edit3 } from 'lucide-react';
 import ImageCropModal from '../components/ImageCropModal';
+import { uploadListingImages } from '../utils/images';
 import type { AnalyzedListing, AnalyzeListingResponse, ApiData, Product } from '../types/api';
 
 type AiStatus = 'IDLE' | 'LOADING' | 'SUCCESS' | 'ERROR';
@@ -29,6 +30,7 @@ const Sell = () => {
     });
 
     const [images, setImages] = useState<string[]>([]);
+    const [publishing, setPublishing] = useState(false);
     const [pendingCropImage, setPendingCropImage] = useState<string | null>(null);
 
     const [aiStatus, setAiStatus] = useState<AiStatus>('IDLE'); // IDLE, LOADING, SUCCESS, ERROR
@@ -140,11 +142,22 @@ const Sell = () => {
     };
 
     const handlePublish = async () => {
+        if (publishing) return; // photo uploads take a moment: ignore repeated clicks
+        setPublishing(true);
         try {
             const token = localStorage.getItem('lumina_token');
             if (!token) {
                 alert('Authentication missing. Please log in.');
                 return navigate('/login');
+            }
+
+            let uploaded: string[];
+            try {
+                uploaded = await uploadListingImages(images);
+            } catch (error) {
+                console.error('Photo Upload Exception:', error);
+                alert("We couldn't upload your photos. Please check your connection and try again.");
+                return;
             }
 
             const payload = {
@@ -157,7 +170,7 @@ const Sell = () => {
                 searchKeywords: aiResponse?.searchKeywords || [],
                 condition: ['Like New', 'Good', 'Fair', 'Poor'].includes(finalData.condition)
                     ? finalData.condition : 'Good',
-                images: images.length > 0 ? images : ['default']
+                images: uploaded.length > 0 ? uploaded : ['default']
             };
 
             const res = await fetch(import.meta.env.VITE_API_URL + '/api/products', {
@@ -179,6 +192,8 @@ const Sell = () => {
         } catch (error) {
             console.error("Product Publish Exception:", error);
             alert("Unable to connect to the server. Please try again.");
+        } finally {
+            setPublishing(false);
         }
     };
 
@@ -474,8 +489,8 @@ const Sell = () => {
 
                             <div className="flex justify-between mt-4 md:mt-6 border-t border-[#17172A] pt-4 md:pt-6">
                                 <button onClick={() => setStep(4)} className="border border-[#17172A] bg-white text-[#1b1b24] px-4 py-2 md:px-6 md:py-3 font-bold text-[10px] md:text-xs uppercase tracking-widest hover:bg-[#efecf9] transition-colors">EDIT_DETAILS</button>
-                                <button onClick={handlePublish} className="border border-[#17172A] bg-[#1b1b24] text-white px-4 py-2 md:px-8 md:py-4 font-bold text-xs md:text-sm uppercase tracking-widest hover:bg-[#250fc2] transition-colors shadow-[4px_4px_0_#17172A] hover:-translate-y-1 hover:-translate-x-1 hover:shadow-[6px_6px_0_#17172A]">
-                                    PUBLISH_LISTING
+                                <button onClick={handlePublish} disabled={publishing} className="border border-[#17172A] bg-[#1b1b24] text-white px-4 py-2 md:px-8 md:py-4 font-bold text-xs md:text-sm uppercase tracking-widest hover:bg-[#250fc2] transition-colors shadow-[4px_4px_0_#17172A] hover:-translate-y-1 hover:-translate-x-1 hover:shadow-[6px_6px_0_#17172A] disabled:opacity-60 disabled:cursor-wait">
+                                    {publishing ? 'PUBLISHING...' : 'PUBLISH_LISTING'}
                                 </button>
                             </div>
                         </div>

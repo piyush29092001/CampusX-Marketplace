@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { decodeToken } from '../utils/token';
 import type { ApiData, Conversation, Product } from '../types/api';
+import { imageUrl } from '../utils/images';
 
 type LoadError = 'AUTHENTICATION_REQUIRED' | 'PRODUCT_NOT_FOUND' | 'NETWORK_ERROR' | 'SERVER_ERROR';
 
@@ -130,7 +131,7 @@ const ProductDetails = () => {
                 <section className="md:col-span-8 flex flex-col gap-unit">
                     <div className="w-full aspect-video flex items-center justify-center bg-surface-container-lowest border-technical relative overflow-hidden shadow-hard">
                         {mainImage ? (
-                            <img alt={product.title} className="w-full h-full object-contain md:object-contain object-center" src={mainImage} />
+                            <img alt={product.title} className="w-full h-full object-contain md:object-contain object-center" src={imageUrl(mainImage, 1200)} />
                         ) : (
                             <div className="w-full h-full flex items-center justify-center bg-surface-variant font-label-caps text-outline">NO IMAGE AVAILABLE</div>
                         )}
@@ -145,7 +146,7 @@ const ProductDetails = () => {
                             {product.images.map((img, index) => (
                                 <img
                                     key={index}
-                                    src={img}
+                                    src={imageUrl(img, 200)}
                                     alt={`thumbnail ${index + 1}`}
                                     onClick={() => setMainImage(img)}
                                     className={`h-16 w-16 md:h-20 md:w-20 bg-surface-container-lowest object-contain object-center border-technical cursor-pointer transition-opacity ${mainImage === img ? 'opacity-100 border-primary shadow-hard' : 'opacity-60 hover:opacity-100'}`}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import useStore from '../store/useStore';
 import { decodeToken } from '../utils/token';
 import type { ApiData, DashboardOverview, MyListing } from '../types/api';
+import { imageUrl } from '../utils/images';
 
 const Profile = () => {
     const navigate = useNavigate();
@@ -154,7 +155,7 @@ const Profile = () => {
                                         <div key={item._id} className="bg-surface-container-lowest border border-on-background p-3 md:p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 md:gap-4 hover:bg-surface-container-low transition-colors shadow-[4px_4px_0_0_#17172A] md:-translate-x-1 md:-translate-y-1 group cursor-pointer" onClick={() => navigate(`/product/${item._id}`)}>
                                             <div className="flex items-center gap-3 md:gap-4 w-full">
                                                 <div className="w-16 h-16 md:w-24 md:h-16 bg-surface-dim border flex items-center justify-center overflow-hidden shrink-0">
-                                                    {item.images && item.images[0] && item.images[0] !== 'default' ? <img src={item.images[0]} className="w-full h-full object-cover" /> : <span className="material-symbols-outlined text-[16px] md:text-[24px]">image</span>}
+                                                    {item.images && item.images[0] && item.images[0] !== 'default' ? <img src={imageUrl(item.images[0], 200)} className="w-full h-full object-cover" /> : <span className="material-symbols-outlined text-[16px] md:text-[24px]">image</span>}
                                                 </div>
                                                 <div className="flex-1 truncate">
                                                     <div className="font-body-lg text-[14px] md:text-body-lg text-on-background font-bold uppercase truncate whitespace-normal line-clamp-2 md:whitespace-nowrap">{item.title}</div>

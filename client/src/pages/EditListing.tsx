@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ImageCropModal from '../components/ImageCropModal';
+import { imageUrl, uploadListingImages } from '../utils/images';
 import type { ApiData, Product } from '../types/api';
 
 /** Form state: price is kept as the input's string until submit. */
@@ -17,6 +18,7 @@ const EditListing = () => {
     const navigate = useNavigate();
     const { id } = useParams();
     const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [productData, setProductData] = useState<EditForm>({
@@ -105,9 +107,19 @@ const EditListing = () => {
         if (!productData.title || !productData.price || !productData.description) {
             return alert('Missing required fields');
         }
+        if (saving) return; // photo uploads take a moment: ignore repeated clicks
+        setSaving(true);
         try {
             const token = localStorage.getItem('lumina_token');
-            const payload = { ...productData, price: Number(productData.price) };
+            let images: string[];
+            try {
+                images = await uploadListingImages(productData.images); // new photos only
+            } catch (err) {
+                console.error("Photo Upload Exception:", err);
+                alert("We couldn't upload your photos. Please check your connection and try again.");
+                return;
+            }
+            const payload = { ...productData, images, price: Number(productData.price) };
             if (payload.images.length === 0) payload.images = ['default'];
 
             const res = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${id}`, {
@@ -129,6 +141,8 @@ const EditListing = () => {
         } catch (err) {
             console.error("Listing Update Exception:", err);
             alert("Unable to connect to the server. Please check your connection and try again.");
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -188,7 +202,7 @@ const EditListing = () => {
                     <div className="flex gap-4 overflow-x-auto py-2">
                         {productData.images.map((img, i) => (
                             <div key={i} className="relative group/img cursor-pointer shrink-0 border-technical shadow-hard">
-                                <img src={img} alt={`Asset ${i}`} className="w-24 h-24 object-contain object-center" />
+                                <img src={imageUrl(img, 200)} alt={`Asset ${i}`} className="w-24 h-24 object-contain object-center" />
                                 <div onClick={() => handleRemoveImage(i)} className="absolute inset-0 bg-error/90 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity">
                                     <span className="material-symbols-outlined text-on-error">delete</span>
                                 </div>
@@ -204,8 +218,8 @@ const EditListing = () => {
                 </section>
 
                 <div className="flex justify-end pt-4">
-                    <button onClick={handleSaveChanges} className="bg-primary text-on-primary font-label-caps px-12 py-4 uppercase border-technical hover:bg-on-background transition-colors shadow-hard flex items-center gap-2 group">
-                        [ SAVE_CHANGES ]
+                    <button onClick={handleSaveChanges} disabled={saving} className="bg-primary text-on-primary font-label-caps px-12 py-4 uppercase border-technical hover:bg-on-background transition-colors shadow-hard flex items-center gap-2 group disabled:opacity-60 disabled:cursor-wait">
+                        {saving ? '[ SAVING... ]' : '[ SAVE_CHANGES ]'}
                         <span className="material-symbols-outlined text-metadata group-hover:translate-x-1 transition-transform">done_all</span>
                     </button>
                 </div>

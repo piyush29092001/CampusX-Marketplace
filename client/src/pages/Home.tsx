@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Product, ProductListResponse } from '../types/api';
+import { imageUrl } from '../utils/images';
 
 const Home = () => {
     const navigate = useNavigate();
@@ -74,7 +75,7 @@ const Home = () => {
                                     </div>
                                     <div className="h-24 md:h-[240px] border-b-technical bg-surface-container flex items-center justify-center relative overflow-hidden">
                                         {product.images && product.images.length > 0 ? (
-                                            <img alt={product.title} className="object-cover md:object-contain object-center h-full w-full transition-all duration-300" src={product.images[0]} />
+                                            <img alt={product.title} className="object-cover md:object-contain object-center h-full w-full transition-all duration-300" src={imageUrl(product.images[0], 600)} />
                                         ) : (
                                             <span className="font-label-caps text-outline">NO_IMG</span>
                                         )}
