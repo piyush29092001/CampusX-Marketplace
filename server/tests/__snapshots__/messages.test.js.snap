@@ -53,8 +53,7 @@ exports[`GET /api/messages/conversations lists my conversations, newest activity
         "title": "string",
       },
       "unreadCounts": {
-        "6b152579f1cbbe2a808cdea9": "number",
-        "6b152579f1cbbe2a808cdeb2": "number",
+        "<objectId>": "number",
       },
       "updatedAt": "string",
     },
@@ -91,8 +90,7 @@ exports[`POST /api/messages/send stores the message, updates the conversation an
       "title": "string",
     },
     "unreadCounts": {
-      "6b152578f1cbbe2a808cde89": "number",
-      "6b152578f1cbbe2a808cde8a": "number",
+      "<objectId>": "number",
     },
     "updatedAt": "string",
   },
@@ -145,8 +143,7 @@ exports[`POST /api/messages/start creates a conversation plus an automatic "inte
       "title": "string",
     },
     "unreadCounts": {
-      "6b152578f1cbbe2a808cde77": "number",
-      "6b152578f1cbbe2a808cde78": "number",
+      "<objectId>": "number",
     },
     "updatedAt": "string",
   },

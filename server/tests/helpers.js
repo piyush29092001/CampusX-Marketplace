@@ -57,9 +57,11 @@ const shape = (value) => {
     if (value === null) return 'null';
     if (Array.isArray(value)) return value.length ? [shape(value[0])] : [];
     if (typeof value === 'object') {
+        // Map fields such as unreadCounts use user ids as keys; normalize them so
+        // the snapshot describes the structure, not this run's random ids.
         return Object.keys(value)
             .sort()
-            .reduce((acc, k) => ({ ...acc, [k]: shape(value[k]) }), {});
+            .reduce((acc, k) => ({ ...acc, [/^[a-f0-9]{24}$/.test(k) ? '<objectId>' : k]: shape(value[k]) }), {});
     }
     return typeof value;
 };
