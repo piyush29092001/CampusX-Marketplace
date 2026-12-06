@@ -21,16 +21,17 @@ describe('GET /api/dashboard/overview', () => {
 
         expect(res.status).toBe(200);
         expect(shape(res.body)).toMatchSnapshot();
-        expect(res.body.data).toMatchObject({ activeListings: 2, itemsSold: 0, buyerInquiries: 1 });
+        expect(res.body.data).toMatchObject({ activeListings: 2, itemsSold: 1, totalViews: 15, buyerInquiries: 1 });
         expect(res.body.data.recentTransactions).toHaveLength(3);
     });
 
-    // KNOWN BUG (fix planned): the aggregation matches `seller` (an ObjectId) against the
-    // user id as a string, so nothing matches and total views is always 0.
-    it('CURRENT BEHAVIOUR: totalViews is always 0', async () => {
+    // Fixed in the security phase: the aggregation compared an ObjectId with a string,
+    // so totalViews was always 0.
+    it("totalViews counts only the caller's listings", async () => {
         const seller = await createUser();
         await createProduct(seller, { views: 10 });
+        await createProduct(await createUser(), { views: 99 });
         const res = await api().get('/api/dashboard/overview').set(auth(seller));
-        expect(res.body.data.totalViews).toBe(0);
+        expect(res.body.data.totalViews).toBe(10);
     });
 });

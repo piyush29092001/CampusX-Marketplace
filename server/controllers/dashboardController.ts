@@ -12,22 +12,23 @@ export const getOverview: RequestHandler<unknown, ApiDataBody<DashboardOverview>
     try {
         const userId = authUserId(req);
 
+        const sellerId = new mongoose.Types.ObjectId(userId);
         const activeListingsCount = await Product.countDocuments({ seller: userId, status: 'Available' });
+        const itemsSold = await Product.countDocuments({ seller: userId, status: 'Sold' });
 
-        // Aggregate total views
-        // KNOWN BUG (kept for this phase, pinned by tests/dashboard.test.js):
-        // aggregate() does not cast types, so the string userId never equals the
-        // ObjectId stored in `seller` and totalViews is always 0.
-        // TypeScript did NOT catch this: Mongoose types $match as a loose filter.
+        // Aggregate total views.
+        // aggregate() does NOT cast types the way find() does, so the id must already be an
+        // ObjectId. Matching the string id (the old code) found nothing: totalViews was always 0.
+        // TypeScript did not catch this: Mongoose types $match as a loose filter.
         const viewsAggregation = await Product.aggregate<{ totalViews: number }>([
-            { $match: { seller: userId } },
+            { $match: { seller: sellerId } },
             { $group: { _id: null, totalViews: { $sum: '$views' } } },
         ]);
         const totalViews = viewsAggregation.length > 0 ? viewsAggregation[0].totalViews : 0;
 
         // Calculate distinct buyer inquiries (1 buyer + 1 product = 1 inquiry)
         const inquiryAggregation = await Message.aggregate([
-            { $match: { receiver: new mongoose.Types.ObjectId(userId), productId: { $ne: null } } },
+            { $match: { receiver: sellerId, productId: { $ne: null } } },
             { $group: { _id: { sender: '$sender', productId: '$productId' } } },
         ]);
         const buyerInquiries = inquiryAggregation.length;
@@ -42,7 +43,7 @@ export const getOverview: RequestHandler<unknown, ApiDataBody<DashboardOverview>
             success: true,
             data: {
                 activeListings: activeListingsCount,
-                itemsSold: 0,
+                itemsSold,
                 totalViews,
                 buyerInquiries,
                 recentTransactions,
