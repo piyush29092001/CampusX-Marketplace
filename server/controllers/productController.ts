@@ -3,7 +3,8 @@ import type { RequestHandler } from 'express';
 import Product, { type IProduct, type ProductCategory, type ProductCondition } from '../models/Product';
 import Message from '../models/Message';
 import { authUser, authUserId, verifyToken } from '../middleware/auth';
-import type { ApiDataBody, ApiErrorBody, PaginatedBody } from '../types/api';
+import type { ApiDataBody, ApiErrorBody, PaginatedBody, Pagination } from '../types/api';
+import { asString, paginationOf, parseOptionalPaging, parsePaging, type PagingQuery } from '../utils/pagination';
 import type { CreateProductBody, UpdateProductBody, UpdateProductStatusBody } from '../validation/schemas';
 
 type IdParams = { id: string };
@@ -20,17 +21,6 @@ interface ProductListQuery {
     sort?: string;
 }
 
-/** Query-string values can arrive as arrays (?a=1&a=2); we only use plain strings. */
-const asString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-
-const DEFAULT_PAGE_SIZE = 12;
-const MAX_PAGE_SIZE = 50;
-
-/** Parses an integer query value; missing or invalid => fallback, then clamped to [min, max]. */
-const clampInt = (value: string | undefined, fallback: number, min: number, max: number): number => {
-    const n = value === undefined ? NaN : parseInt(value, 10);
-    return Math.min(Math.max(Number.isNaN(n) ? fallback : n, min), max);
-};
 
 // @desc    Get all products (with filters & pagination)
 // @route   GET /api/products
@@ -47,8 +37,7 @@ export const getProducts: RequestHandler<unknown, PaginatedBody<unknown> | ApiEr
         const college = asString(req.query.college);
         const sort = asString(req.query.sort);
         // Clamp paging input: ?limit=100000 used to load the whole collection in one response.
-        const page = clampInt(asString(req.query.page), 1, 1, Number.MAX_SAFE_INTEGER);
-        const limit = clampInt(asString(req.query.limit), DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+        const { page, limit } = parsePaging(req.query);
 
         const query: mongoose.QueryFilter<IProduct> = { status: 'Available' };
 
@@ -185,13 +174,32 @@ export const createProduct: RequestHandler<unknown, DataResponse, CreateProductB
 // @desc    Get logged in user's products
 // @route   GET /api/products/my-listings
 // @access  Private
-export const getMyListings: RequestHandler<unknown, DataResponse> = async (req, res) => {
+export const getMyListings: RequestHandler<
+    unknown,
+    DataResponse | (ApiDataBody<unknown> & { pagination: Pagination }),
+    unknown,
+    PagingQuery
+> = async (req, res) => {
     try {
         const userId = authUserId(req);
-        const products = await Product.find({ seller: userId }).sort('-createdAt').lean();
+        // Opt-in: without ?page/?limit every listing is returned, exactly as before.
+        const paging = parseOptionalPaging(req.query);
 
+        let query = Product.find({ seller: userId }).sort('-createdAt');
+        if (paging) query = query.skip(paging.skip).limit(paging.limit);
+        const [products, total] = await Promise.all([
+            query.lean(),
+            paging ? Product.countDocuments({ seller: userId }) : Promise.resolve(0),
+        ]);
+
+        // Only count inquiries for the listings in this response (same numbers, less work).
         const inquiriesAggr = await Message.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
-            { $match: { receiver: new mongoose.Types.ObjectId(userId), productId: { $ne: null } } },
+            {
+                $match: {
+                    receiver: new mongoose.Types.ObjectId(userId),
+                    productId: { $in: products.map((p) => p._id) }, // ObjectIds: aggregate() does not cast
+                },
+            },
             { $group: { _id: { sender: '$sender', productId: '$productId' } } },
             { $group: { _id: '$_id.productId', count: { $sum: 1 } } },
         ]);
@@ -206,6 +214,11 @@ export const getMyListings: RequestHandler<unknown, DataResponse> = async (req, 
             inquiries: inquiryMap[p._id.toString()] || 0,
         }));
 
+        if (paging) {
+            return res
+                .status(200)
+                .json({ success: true, data: productsWithInquiries, pagination: paginationOf(paging, total) });
+        }
         return res.status(200).json({ success: true, data: productsWithInquiries });
     } catch (error) {
         console.error('getMyListings Error:', error);

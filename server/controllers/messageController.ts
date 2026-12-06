@@ -8,10 +8,14 @@ import User from '../models/User';
 import sendEmail from '../utils/sendEmail';
 import { escapeHtml } from '../utils/escapeHtml';
 import { getRealtime, getUserSockets } from '../realtime';
-import type { ApiDataBody, ApiErrorBody } from '../types/api';
+import type { ApiDataBody, ApiErrorBody, Pagination } from '../types/api';
+import { paginationOf, parseOptionalPaging, type PagingQuery } from '../utils/pagination';
 import type { SendMessageBody, StartConversationBody } from '../validation/schemas';
 
 type DataResponse<T = unknown> = ApiDataBody<T> | ApiErrorBody;
+
+/** Conversations returned per request (the inbox has always shown the 50 most recent). */
+const INBOX_PAGE_SIZE = 50;
 
 const populateConversation = (id: mongoose.Types.ObjectId | string) =>
     Conversation.findById(id)
@@ -138,19 +142,31 @@ export const startConversation: RequestHandler<unknown, DataResponse, StartConve
 // @desc    Get user's conversations
 // @route   GET /api/messages/conversations
 // @access  Private
-export const getConversations: RequestHandler<unknown, DataResponse> = async (req, res) => {
+export const getConversations: RequestHandler<
+    unknown,
+    DataResponse | (ApiDataBody<unknown> & { pagination: Pagination }),
+    unknown,
+    PagingQuery
+> = async (req, res) => {
     try {
         const userId = authUserId(req);
-        const conversations = await Conversation.find({
-            participants: userId,
-            hiddenFor: { $ne: userId },
-        })
+        const filter = { participants: userId, hiddenFor: { $ne: userId } };
+        // Opt-in: without ?page/?limit, the 50 most recent conversations, exactly as before.
+        // With it, older conversations (beyond 50) become reachable.
+        const paging = parseOptionalPaging(req.query, INBOX_PAGE_SIZE);
+
+        const conversations = await Conversation.find(filter)
             .select('-__v')
             .populate('participants', 'name avatar isVerified')
             .populate('product', 'title price images status')
             .sort({ lastMessageAt: -1 })
-            .limit(50);
+            .skip(paging?.skip ?? 0)
+            .limit(paging?.limit ?? INBOX_PAGE_SIZE);
 
+        if (paging) {
+            const total = await Conversation.countDocuments(filter);
+            return res.status(200).json({ success: true, data: conversations, pagination: paginationOf(paging, total) });
+        }
         return res.status(200).json({ success: true, data: conversations });
     } catch {
         return res.status(500).json({ success: false, error: 'Failed to fetch conversations' });
