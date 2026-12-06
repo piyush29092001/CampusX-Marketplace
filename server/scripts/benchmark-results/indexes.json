@@ -1,0 +1,91 @@
+{
+  "endpoints": {
+    "GET /api/products (search page, 12)": {
+      "status": 200,
+      "bytes": 3692691,
+      "medianMs": 98.4
+    },
+    "GET /api/products?limit=2 (home)": {
+      "status": 200,
+      "bytes": 615522,
+      "medianMs": 24.1
+    },
+    "GET /api/products?category=ELECTRONICS": {
+      "status": 200,
+      "bytes": 3692705,
+      "medianMs": 102.1
+    },
+    "GET /api/products?keyword=calculator": {
+      "status": 200,
+      "bytes": 3692805,
+      "medianMs": 104.8
+    },
+    "GET /api/products/:id": {
+      "status": 200,
+      "bytes": 307786,
+      "medianMs": 15.2
+    },
+    "GET /api/products/my-listings (60)": {
+      "status": 200,
+      "bytes": 18457578,
+      "medianMs": 431.7
+    },
+    "GET /api/dashboard/overview": {
+      "status": 200,
+      "bytes": 1537092,
+      "medianMs": 53.6
+    },
+    "GET /api/messages/conversations (40)": {
+      "status": 200,
+      "bytes": 12310369,
+      "medianMs": 253.9
+    },
+    "GET /api/messages/:id (300-message chat)": {
+      "status": 200,
+      "bytes": 20575,
+      "medianMs": 16
+    }
+  },
+  "queries": {
+    "products: list (home/search)": {
+      "stage": "IXSCAN",
+      "docsExamined": 12,
+      "returned": 12
+    },
+    "products: by category": {
+      "stage": "IXSCAN",
+      "docsExamined": 12,
+      "returned": 12
+    },
+    "products: my listings": {
+      "stage": "IXSCAN",
+      "docsExamined": 60,
+      "returned": 60
+    },
+    "dashboard: active count": {
+      "stage": "IXSCAN",
+      "docsExamined": 60,
+      "returned": 54
+    },
+    "conversations: inbox": {
+      "stage": "IXSCAN",
+      "docsExamined": 40,
+      "returned": 40
+    },
+    "messages: chat history": {
+      "stage": "IXSCAN",
+      "docsExamined": 50,
+      "returned": 50
+    },
+    "messages: unread to mark read": {
+      "stage": "IXSCAN",
+      "docsExamined": 0,
+      "returned": 0
+    },
+    "messages: inquiries (dashboard)": {
+      "stage": "IXSCAN",
+      "docsExamined": 0,
+      "returned": 0
+    }
+  }
+}

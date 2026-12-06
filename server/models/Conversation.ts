@@ -61,6 +61,10 @@ const conversationSchema = new Schema<IConversation>(
     { timestamps: true }
 );
 
+// Inbox: a user's conversations, most recent first. participants is an array, so this is a
+// multikey index: one entry per participant, which is exactly the lookup we need.
+conversationSchema.index({ participants: 1, lastMessageAt: -1 });
+
 const Conversation = model<IConversation>('Conversation', conversationSchema);
 
 export default Conversation;

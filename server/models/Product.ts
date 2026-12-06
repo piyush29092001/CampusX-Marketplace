@@ -115,6 +115,17 @@ const productSchema = new Schema<IProduct>(
     }
 );
 
+// Indexes (see scripts/benchmark.js for before/after numbers).
+// Order inside a compound index follows the ESR rule: Equality fields first (status,
+// category, seller), then the Sort field (createdAt), so MongoDB reads rows already in order
+// and stops after `limit` instead of sorting the whole collection.
+// Home/search feed: available listings, newest first.
+productSchema.index({ status: 1, createdAt: -1 });
+// Category pages.
+productSchema.index({ status: 1, category: 1, createdAt: -1 });
+// My Listings and the dashboard (seller + optional status).
+productSchema.index({ seller: 1, createdAt: -1 });
+
 // Text index for optimized, normalized searches
 productSchema.index(
     {

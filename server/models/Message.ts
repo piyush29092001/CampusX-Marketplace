@@ -83,6 +83,12 @@ const messageSchema = new Schema<IMessage>(
     { timestamps: true }
 );
 
+// Indexes (see scripts/benchmark.js for before/after numbers).
+// Chat history: one conversation, newest first. Without it every chat open read ALL messages.
+messageSchema.index({ conversation: 1, createdAt: -1 });
+// "Messages I received": unread/mark-as-read and dashboard inquiry counts.
+messageSchema.index({ receiver: 1, status: 1 });
+
 const Message = model<IMessage>('Message', messageSchema);
 
 export default Message;
