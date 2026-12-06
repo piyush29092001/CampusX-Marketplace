@@ -1,14 +1,39 @@
 # CampusX Backend
 
-This is the Express backend for the CampusX Marketplace application.
+This is the Express backend for the CampusX Marketplace application, written in TypeScript (strict mode).
 
 ## Local Development
 
-Start the local server containing Socket.io integration:
+Start the local server containing Socket.io integration (auto-reloads on save):
 ```bash
 npm install
-npm run dev
+npm run dev          # tsx watch server.ts
 ```
+
+Other scripts:
+```bash
+npm run typecheck    # tsc --noEmit: type errors only, no output files
+npm run compile      # tsc: emits JavaScript into dist/
+npm start            # node dist/server.js (run compile first)
+```
+
+> The compile script is deliberately not called `build`: Vercel runs a `build` script
+> automatically, and the serverless function does not need one (see below).
+
+## Project layout
+
+| Folder | What lives there |
+|---|---|
+| `api/index.ts` | Vercel serverless entry (HTTP only, no Socket.IO) |
+| `server.ts` | Long-running server: HTTP + Socket.IO (local dev, Docker) |
+| `app.ts` | Express app: CORS, routes, error handler |
+| `routes/`, `controllers/`, `middleware/` | Request handling |
+| `validation/schemas.ts` | Zod schemas for every request body; request types are inferred from them |
+| `types/api.ts` | Response shapes (the contract with the frontend) |
+| `types/socket.ts` | Typed Socket.IO events |
+| `models/` | Mongoose models with TypeScript interfaces |
+| `realtime/` | Holds the Socket.IO server when one is running |
+| `config/env.ts` | Typed access to environment variables |
 
 Local development uses `PORT` (usually 5000), `MONGO_URI`, and other environment variables defined in `.env`.
 
@@ -19,10 +44,11 @@ npm test               # run all API tests
 npm run test:coverage  # same, with a coverage report
 ```
 
-- Jest + Supertest call the real Express app (`app.js`) over HTTP.
+- Jest + Supertest call the real Express app (`app.ts`) over HTTP.
 - MongoDB is an in-memory server (`mongodb-memory-server`), so tests **never touch the real database**.
-  The first run downloads a MongoDB binary (~100 MB) into the npm cache; this is disabled during
-  `npm install` so Vercel builds don't download it.
+  The first run downloads a MongoDB binary (the archive can be several hundred MB on Windows,
+  about 75 MB once extracted) into `node_modules/.cache`; this is disabled during `npm install`
+  so Vercel builds don't download it.
 - Resend, Firebase Admin and OpenRouter are mocked (`tests/setup/mocks.js`): tests are offline and free.
 - `tests/__snapshots__` hold the **shape** (field names and types) of every response. If a change renames
   or removes a field the frontend uses, a snapshot fails. Update snapshots (`npx jest -u`) only for an
@@ -38,9 +64,11 @@ The backend contains required configuration natively to deploy as a Vercel Serve
 When deploying in Vercel, the Root Directory should be set to: `server` (or if your project is from the repo root, set the root directory in project settings accordingly).
 
 ### Build & Entry Configuration
-- No specific build command is required.
-- The `vercel.json` maps incoming requests at `/api/*` to the Serverless handler (`api/index.js`).
-- `api/index.js` imports the Express application natively (`app.js`), maintaining standard Express route patterns without executing WebSocket endpoints.
+- No build command is required: Vercel's Node runtime compiles `api/index.ts` and the
+  TypeScript files it imports.
+- `vercel.json` rewrites every request to the `/api` function (`api/index.ts`).
+- `api/index.ts` imports the Express app (`app.ts`); Socket.IO does not run on Vercel.
+- Vercel's compile step does not fail on type errors. Run `npm run typecheck` (and, later, CI) before deploying.
 
 ### Required Environment Variables
 Add ALL of these variables in the Vercel Dashboard BEFORE deployment:
@@ -48,7 +76,6 @@ Add ALL of these variables in the Vercel Dashboard BEFORE deployment:
 - `JWT_SECRET`
 - `JWT_EXPIRE`
 - `NODE_ENV`
-- `GEMINI_API_KEY`
 - `OPENROUTER_API_KEY`
 - `OPENROUTER_MODEL`
 - `RESEND_API_KEY`

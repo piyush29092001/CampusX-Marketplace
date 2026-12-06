@@ -1,9 +1,10 @@
 # Maintenance scripts
 
-One-off database scripts. Run them from the `server/` folder so `.env` is picked up:
+One-off database scripts. Run them from the `server/` folder so `.env` is picked up.
+They load the TypeScript models, so run them with `tsx`:
 
 ```bash
-node scripts/<name>.js
+npx tsx scripts/<name>.js
 ```
 
 > **Warning:** these scripts use `MONGO_URI` from `server/.env`. Before running one,
