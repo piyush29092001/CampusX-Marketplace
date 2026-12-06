@@ -22,12 +22,17 @@ type ChatMessage = Omit<Message, 'status' | 'replyTo' | 'deletedForEveryone' | '
 };
 
 /**
+ * The quoted message for a reply preview.
  * replyTo is a populated object when history is loaded, but only an id string right after
- * sending or when it arrives over the socket. A string has no preview fields, so it renders
- * as an empty preview, same as before the TypeScript migration (known bug, fixed later).
+ * sending or when it arrives over the socket. For an id, the quoted message is looked up in
+ * the messages already on screen (before, the preview showed the wrong name and no text
+ * until the page was reloaded). Not on screen => empty preview, as before.
  */
-const replyOf = (replyTo: ChatMessage['replyTo']): Partial<ReplyPreview> =>
-    replyTo && typeof replyTo === 'object' ? replyTo : {};
+const replyOf = (replyTo: ChatMessage['replyTo'], loaded: ChatMessage[]): Partial<ReplyPreview> => {
+    if (!replyTo) return {};
+    if (typeof replyTo === 'object') return replyTo;
+    return loaded.find((m) => m._id === replyTo) ?? {};
+};
 
 /** Newest conversation first. */
 const byLatest = (a: Conversation, b: Conversation) =>
@@ -625,9 +630,9 @@ const Messages = () => {
 
                                                         <div className="bg-[#250fc2] border border-[#17172A] text-white p-4 max-w-[85%] sm:max-w-[70%] shadow-hard cursor-pointer" onClick={() => scrollToMessage(msg._id)}>
                                                             {msg.replyTo && (
-                                                                <div className="text-[11px] bg-[#1a0a8f] border-l-2 border-white p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(replyOf(msg.replyTo)._id); }}>
-                                                                    <b>{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                                    {replyOf(msg.replyTo).deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
+                                                                <div className="text-[11px] bg-[#1a0a8f] border-l-2 border-white p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(replyOf(msg.replyTo, messages)._id); }}>
+                                                                    <b>{replyOf(msg.replyTo, messages).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                                    {replyOf(msg.replyTo, messages).deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (replyOf(msg.replyTo, messages).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo, messages).text)}
                                                                 </div>
                                                             )}
                                                             {msg.deletedForEveryone ? (
@@ -648,9 +653,9 @@ const Messages = () => {
                                                     <div key={msg._id || i} className="flex items-end space-x-4 relative z-10 group/msg" ref={el => { messageRefs.current[msg._id] = el; }}>
                                                         <div className="bg-white border border-[#17172A] text-[#1b1b24] p-4 max-w-[85%] sm:max-w-[70%] shadow-hard cursor-pointer" onClick={() => scrollToMessage(msg._id)}>
                                                             {msg.replyTo && (
-                                                                <div className="text-[11px] bg-[#f5f2ff] border-l-2 border-[#250fc2] p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(replyOf(msg.replyTo)._id); }}>
-                                                                    <b>{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                                    {replyOf(msg.replyTo).deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
+                                                                <div className="text-[11px] bg-[#f5f2ff] border-l-2 border-[#250fc2] p-2 mb-2 opacity-90 truncate max-w-full cursor-pointer hover:opacity-100" onClick={(e) => { e.stopPropagation(); scrollToMessage(replyOf(msg.replyTo, messages)._id); }}>
+                                                                    <b>{replyOf(msg.replyTo, messages).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                                    {replyOf(msg.replyTo, messages).deletedForEveryone ? <i className="opacity-75">This message was deleted</i> : (replyOf(msg.replyTo, messages).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo, messages).text)}
                                                                 </div>
                                                             )}
                                                             {msg.deletedForEveryone ? (
@@ -898,8 +903,8 @@ const Messages = () => {
                                         <div className="bg-[#250fc2] border border-[#17172A] p-3 text-[14px] text-white shadow-[4px_4px_0_#17172A]">
                                             {msg.replyTo && (
                                                 <div className="text-[11px] bg-[#1a0a8f] border-l-2 border-white p-2 mb-2 truncate max-w-full italic overflow-hidden">
-                                                    <b className="uppercase">{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                    {replyOf(msg.replyTo).deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
+                                                    <b className="uppercase">{replyOf(msg.replyTo, messages).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                    {replyOf(msg.replyTo, messages).deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (replyOf(msg.replyTo, messages).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo, messages).text)}
                                                 </div>
                                             )}
                                             {msg.deletedForEveryone ? (
@@ -929,8 +934,8 @@ const Messages = () => {
                                         <div className="bg-[#efecf9] border border-[#d1ccf0] p-3 text-[14px] text-[#1b1b24] shadow-[4px_4px_0_#17172A]">
                                             {msg.replyTo && (
                                                 <div className="text-[11px] bg-[#fcf8ff] border-l-2 border-[#1b1b24] p-2 mb-2 truncate max-w-full italic overflow-hidden">
-                                                    <b className="uppercase">{replyOf(msg.replyTo).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
-                                                    {replyOf(msg.replyTo).deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (replyOf(msg.replyTo).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo).text)}
+                                                    <b className="uppercase">{replyOf(msg.replyTo, messages).sender === myId ? 'You' : getSafeName(getOtherParticipant(activeChat.participants))}</b><br />
+                                                    {replyOf(msg.replyTo, messages).deletedForEveryone ? <span className="opacity-75">Message deleted</span> : (replyOf(msg.replyTo, messages).imageUrl ? '[ IMAGE ]' : replyOf(msg.replyTo, messages).text)}
                                                 </div>
                                             )}
                                             {msg.deletedForEveryone ? (
