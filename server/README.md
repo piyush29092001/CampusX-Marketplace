@@ -12,6 +12,24 @@ npm run dev
 
 Local development uses `PORT` (usually 5000), `MONGO_URI`, and other environment variables defined in `.env`.
 
+## Tests
+
+```bash
+npm test               # run all API tests
+npm run test:coverage  # same, with a coverage report
+```
+
+- Jest + Supertest call the real Express app (`app.js`) over HTTP.
+- MongoDB is an in-memory server (`mongodb-memory-server`), so tests **never touch the real database**.
+  The first run downloads a MongoDB binary (~100 MB) into the npm cache; this is disabled during
+  `npm install` so Vercel builds don't download it.
+- Resend, Firebase Admin and OpenRouter are mocked (`tests/setup/mocks.js`): tests are offline and free.
+- `tests/__snapshots__` hold the **shape** (field names and types) of every response. If a change renames
+  or removes a field the frontend uses, a snapshot fails. Update snapshots (`npx jest -u`) only for an
+  intended API change.
+- Tests named `CURRENT BEHAVIOUR: ...` document known bugs. When a bug is fixed, that test is updated
+  in the same commit.
+
 ## Vercel Deployment Configuration
 
 The backend contains required configuration natively to deploy as a Vercel Serverless Function without any extra code changes.
