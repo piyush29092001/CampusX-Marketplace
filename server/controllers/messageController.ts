@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import type { RequestHandler } from 'express';
+import { authUserId } from '../middleware/auth';
 import Conversation from '../models/Conversation';
 import Message, { type IMessage, type MessageType } from '../models/Message';
 import Product from '../models/Product';
@@ -25,7 +26,7 @@ const isParticipant = (participants: mongoose.Types.ObjectId[], userId: string) 
 export const startConversation: RequestHandler<unknown, DataResponse, StartConversationBody> = async (req, res) => {
     try {
         const { productId } = req.body;
-        const buyerId = req.user!.id as string;
+        const buyerId = authUserId(req);
 
         if (!productId) {
             return res.status(400).json({ success: false, error: 'Product ID is required' });
@@ -138,7 +139,7 @@ export const startConversation: RequestHandler<unknown, DataResponse, StartConve
 // @access  Private
 export const getConversations: RequestHandler<unknown, DataResponse> = async (req, res) => {
     try {
-        const userId = req.user!.id as string;
+        const userId = authUserId(req);
         const conversations = await Conversation.find({
             participants: userId,
             hiddenFor: { $ne: userId },
@@ -167,7 +168,7 @@ export const getMessages: RequestHandler<{ conversationId: string }, DataRespons
         // TS caught: query values are strings; the old code did ("2" - 1) * 50 by implicit coercion.
         const page = Number(req.query.page ?? 1);
         const limit = 50;
-        const userId = req.user!.id as string;
+        const userId = authUserId(req);
 
         const conversation = await Conversation.findById(conversationId);
         if (!conversation) {
@@ -217,7 +218,7 @@ export const getMessages: RequestHandler<{ conversationId: string }, DataRespons
 export const deleteConversation: RequestHandler<{ conversationId: string }, DataResponse> = async (req, res) => {
     try {
         const { conversationId } = req.params;
-        const userId = req.user!.id as string;
+        const userId = authUserId(req);
 
         const conversation = await Conversation.findById(conversationId);
         if (!conversation) return res.status(404).json({ success: false, error: 'Conversation not found' });
@@ -248,7 +249,7 @@ export const deleteConversation: RequestHandler<{ conversationId: string }, Data
 export const deleteMessage: RequestHandler<{ messageId: string }, DataResponse> = async (req, res) => {
     try {
         const { messageId } = req.params;
-        const userId = req.user!.id as string;
+        const userId = authUserId(req);
 
         const message = await Message.findById(messageId);
         if (!message) return res.status(404).json({ success: false, error: 'Message not found' });
@@ -279,7 +280,7 @@ export const sendMessage: RequestHandler<
 > = async (req, res) => {
     try {
         const { conversationId, receiverId, type, text, imageUrl, replyTo, productId, productName } = req.body;
-        const senderId = req.user!.id as string;
+        const senderId = authUserId(req);
 
         const conversation = await Conversation.findById(conversationId);
         // TS caught: the old `participants.includes(senderId)` compared ObjectIds with a

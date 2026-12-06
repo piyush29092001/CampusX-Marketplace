@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
-import type { RequestHandler } from 'express';
-import User from '../models/User';
+import type { Request, RequestHandler } from 'express';
+import User, { type UserDocument } from '../models/User';
 import { env } from '../config/env';
 import type { ApiErrorBody } from '../types/api';
 
@@ -20,6 +20,18 @@ export const verifyToken = (token: string): JwtPayload => {
     return decoded as JwtPayload;
 };
 
+/**
+ * The logged-in user, for handlers mounted behind `protect`.
+ * Throws (caught by the handler's try/catch) if `protect` was forgotten on the route.
+ */
+export const authUser = (req: Pick<Request, 'user'>): UserDocument => {
+    if (!req.user) throw new Error('authUser() used on a route without the protect middleware');
+    return req.user;
+};
+
+/** The logged-in user's id as a string (see authUser). */
+export const authUserId = (req: Pick<Request, 'user'>): string => authUser(req)._id.toString();
+
 // Protect routes
 export const protect: RequestHandler = async (req, res, next) => {
     let token: string | undefined;
@@ -37,10 +49,12 @@ export const protect: RequestHandler = async (req, res, next) => {
     try {
         const decoded = verifyToken(token);
 
-        // KNOWN BUG (kept as-is in this phase): if the user was deleted this is null
-        // and the request continues. Typed as `UserDocument | null` so TS makes
-        // every controller acknowledge it.
-        req.user = await User.findById(decoded.id);
+        // A valid token can outlive its user (account deleted): reject it like a bad token.
+        const user = await User.findById(decoded.id);
+        if (!user) {
+            return res.status(401).json({ success: false, error: 'Not authorized to access this route' } satisfies ApiErrorBody);
+        }
+        req.user = user;
 
         return next();
     } catch {

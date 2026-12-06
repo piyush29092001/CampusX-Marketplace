@@ -309,14 +309,14 @@ describe('GET /api/auth/me', () => {
         expect(res.body.user.email).toBe(user.email);
     });
 
-    // KNOWN BUG (fix planned): `protect` sets req.user = null for a deleted user
-    // instead of returning 401, so the controller crashes and returns 500.
-    it('CURRENT BEHAVIOUR: returns 500 when the token belongs to a deleted user', async () => {
+    // Fixed in the security phase: used to crash with 500.
+    it('rejects a valid token whose user was deleted (401)', async () => {
         const user = await createUser();
         const headers = auth(user);
         await User.deleteOne({ _id: user._id });
         const res = await api().get('/api/auth/me').set(headers);
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual({ success: false, error: 'Not authorized to access this route' });
     });
 });
 

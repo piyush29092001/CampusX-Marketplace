@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import type { RequestHandler } from 'express';
+import { authUserId } from '../middleware/auth';
 import Product from '../models/Product';
 import Message from '../models/Message';
 import type { ApiDataBody, ApiErrorBody, DashboardOverview } from '../types/api';
@@ -9,7 +10,7 @@ import type { ApiDataBody, ApiErrorBody, DashboardOverview } from '../types/api'
 // @access  Private
 export const getOverview: RequestHandler<unknown, ApiDataBody<DashboardOverview> | ApiErrorBody> = async (req, res) => {
     try {
-        const userId = req.user!.id as string;
+        const userId = authUserId(req);
 
         const activeListingsCount = await Product.countDocuments({ seller: userId, status: 'Available' });
 

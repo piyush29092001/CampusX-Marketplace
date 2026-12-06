@@ -7,7 +7,7 @@ import { getAuth } from 'firebase-admin/auth';
 import User, { type UserDocument } from '../models/User';
 import sendEmail from '../utils/sendEmail';
 import { env } from '../config/env';
-import { verifyToken } from '../middleware/auth';
+import { authUserId, verifyToken } from '../middleware/auth';
 import type { ApiErrorBody, ApiMessageBody, AuthTokenBody, MeBody } from '../types/api';
 import type {
     GoogleAuthBody,
@@ -411,9 +411,7 @@ export const refreshSession: RequestHandler<unknown, AuthResponse, RefreshSessio
 
 export const getMe: RequestHandler<unknown, MeBody | ApiErrorBody> = async (req, res) => {
     try {
-        // KNOWN BUG kept for this phase: req.user is null for a deleted user, so `!`
-        // makes this line throw and the catch answers 500 (see tests/auth.test.js).
-        const user = await User.findById(req.user!.id);
+        const user = await User.findById(authUserId(req));
 
         if (!user) return res.status(404).json({ success: false, error: 'User not found' });
 

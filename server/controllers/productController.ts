@@ -2,7 +2,7 @@ import mongoose, { type SortOrder } from 'mongoose';
 import type { RequestHandler } from 'express';
 import Product, { type IProduct, type ProductCategory, type ProductCondition } from '../models/Product';
 import Message from '../models/Message';
-import { verifyToken } from '../middleware/auth';
+import { authUser, authUserId, verifyToken } from '../middleware/auth';
 import type { ApiDataBody, ApiErrorBody, PaginatedBody } from '../types/api';
 import type { CreateProductBody, UpdateProductBody, UpdateProductStatusBody } from '../validation/schemas';
 
@@ -133,7 +133,7 @@ export const getProduct: RequestHandler<IdParams, DataResponse> = async (req, re
 // @access  Private
 export const createProduct: RequestHandler<unknown, DataResponse, CreateProductBody> = async (req, res) => {
     try {
-        const user = req.user!; // see types/express.d.ts: null only for deleted users (known bug)
+        const user = authUser(req);
 
         // KNOWN ISSUE (security phase): the whole body is saved, not just allowed fields.
         // Cast: the body may hold numeric strings ("900") that Mongoose casts to numbers,
@@ -159,7 +159,7 @@ export const createProduct: RequestHandler<unknown, DataResponse, CreateProductB
 // @access  Private
 export const getMyListings: RequestHandler<unknown, DataResponse> = async (req, res) => {
     try {
-        const userId = req.user!.id as string;
+        const userId = authUserId(req);
         const products = await Product.find({ seller: userId }).sort('-createdAt').lean();
 
         const inquiriesAggr = await Message.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
@@ -208,7 +208,7 @@ export const updateProduct: RequestHandler<IdParams, DataResponse, UpdateProduct
         }
 
         // Ownership check
-        if (product.seller.toString() !== req.user!.id) {
+        if (product.seller.toString() !== authUserId(req)) {
             return res.status(403).json({ success: false, error: 'You are not authorized to edit this listing.' });
         }
 
@@ -239,7 +239,7 @@ export const deleteProduct: RequestHandler<IdParams, DataResponse> = async (req,
         if (!product) {
             return res.status(404).json({ success: false, error: 'Product not found' });
         }
-        if (product.seller.toString() !== req.user!.id) {
+        if (product.seller.toString() !== authUserId(req)) {
             return res.status(403).json({ success: false, error: 'User not authorized to delete this product' });
         }
         await product.deleteOne();
@@ -256,7 +256,7 @@ export const updateProductStatus: RequestHandler<IdParams, DataResponse, UpdateP
     try {
         const product = await Product.findById(req.params.id);
         if (!product) return res.status(404).json({ success: false, error: 'Product not found' });
-        if (product.seller.toString() !== req.user!.id) return res.status(403).json({ success: false, error: 'Not authorized' });
+        if (product.seller.toString() !== authUserId(req)) return res.status(403).json({ success: false, error: 'Not authorized' });
 
         // An invalid status fails Mongoose validation on save (500, known behaviour).
         product.set('status', req.body.status || product.status);
