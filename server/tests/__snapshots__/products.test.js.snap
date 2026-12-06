@@ -1,0 +1,148 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`GET /api/products returns available products with the seller populated and pagination info 1`] = `
+{
+  "data": [
+    {
+      "__v": "number",
+      "_id": "string",
+      "category": "string",
+      "college": "string",
+      "condition": "string",
+      "createdAt": "string",
+      "description": "string",
+      "images": [
+        "string",
+      ],
+      "price": "number",
+      "searchKeywords": [
+        "string",
+      ],
+      "seller": {
+        "_id": "string",
+        "avatar": "string",
+        "college": "string",
+        "isVerified": "boolean",
+        "name": "string",
+      },
+      "status": "string",
+      "subcategory": "string",
+      "tags": [
+        "string",
+      ],
+      "title": "string",
+      "updatedAt": "string",
+      "views": "number",
+    },
+  ],
+  "pagination": {
+    "limit": "number",
+    "page": "number",
+    "pages": "number",
+    "total": "number",
+  },
+  "success": "boolean",
+}
+`;
+
+exports[`GET /api/products/:id returns the product with seller details 1`] = `
+{
+  "data": {
+    "__v": "number",
+    "_id": "string",
+    "category": "string",
+    "college": "string",
+    "condition": "string",
+    "createdAt": "string",
+    "description": "string",
+    "images": [
+      "string",
+    ],
+    "price": "number",
+    "searchKeywords": [
+      "string",
+    ],
+    "seller": {
+      "_id": "string",
+      "avatar": "string",
+      "college": "string",
+      "isVerified": "boolean",
+      "name": "string",
+    },
+    "status": "string",
+    "subcategory": "string",
+    "tags": [
+      "string",
+    ],
+    "title": "string",
+    "updatedAt": "string",
+    "views": "number",
+  },
+  "success": "boolean",
+}
+`;
+
+exports[`GET /api/products/my-listings returns all of the caller's listings (any status) with distinct inquiry counts 1`] = `
+{
+  "data": [
+    {
+      "__v": "number",
+      "_id": "string",
+      "category": "string",
+      "college": "string",
+      "condition": "string",
+      "createdAt": "string",
+      "description": "string",
+      "images": [
+        "string",
+      ],
+      "inquiries": "number",
+      "price": "number",
+      "searchKeywords": [
+        "string",
+      ],
+      "seller": "string",
+      "status": "string",
+      "subcategory": "string",
+      "tags": [
+        "string",
+      ],
+      "title": "string",
+      "updatedAt": "string",
+      "views": "number",
+    },
+  ],
+  "success": "boolean",
+}
+`;
+
+exports[`POST /api/products creates a listing owned by the caller, with college from their profile 1`] = `
+{
+  "data": {
+    "__v": "number",
+    "_id": "string",
+    "category": "string",
+    "college": "string",
+    "condition": "string",
+    "createdAt": "string",
+    "description": "string",
+    "images": [
+      "string",
+    ],
+    "price": "number",
+    "searchKeywords": [
+      "string",
+    ],
+    "seller": "string",
+    "status": "string",
+    "subcategory": "string",
+    "tags": [
+      "string",
+    ],
+    "title": "string",
+    "updatedAt": "string",
+    "views": "number",
+  },
+  "success": "boolean",
+}
+`;
