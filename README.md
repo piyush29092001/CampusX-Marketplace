@@ -1,5 +1,7 @@
 # CampusX Marketplace
 
+[![CI](https://github.com/piyush29092001/CampusX-Marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/piyush29092001/CampusX-Marketplace/actions/workflows/ci.yml)
+
 A peer-to-peer college marketplace where students can easily buy and sell products securely within their campus community. Features a custom "Lumina" high-contrast semantic terminal aesthetic.
 
 ## Features
@@ -114,3 +116,17 @@ docker compose --env-file client/.env up --build
 | `client/nginx.conf` | Sends unknown paths to `index.html` (React routes), caches hashed `/assets` files for a year and never caches `index.html`. |
 
 Production still deploys to Vercel; these images are for local development, CI and any future container host.
+
+## Continuous Integration
+
+Every pull request and every push to `main` runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on GitHub Actions.
+The three jobs run in parallel and need **no secrets**:
+
+| Job | Checks |
+|---|---|
+| Server | TypeScript typecheck, then all API tests (Jest + Supertest on an in-memory MongoDB; Resend, Firebase and OpenRouter mocked) |
+| Client | TypeScript typecheck, lint (oxlint), production build |
+| Docker | Builds both images, starts MongoDB + API + client with `docker compose`, waits for the healthchecks, then smoke-tests the API, CORS, the nginx React-route fallback, and that the API does not run as root |
+
+A newer push to the same branch cancels the older run. To make the checks mandatory, enable branch
+protection on `main` in GitHub (Settings → Branches → require the CI checks to pass).

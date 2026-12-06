@@ -1,0 +1,100 @@
+# CI: every pull request and every push to main must pass these checks.
+# No secrets are needed: tests use an in-memory MongoDB and mocked Resend/Firebase/OpenRouter,
+# and the Docker stack uses local-only values (see docker-compose.yml).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# A new push to the same branch/PR cancels the older, now-outdated run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the jobs only need to read the code.
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server — typecheck & tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      # Keep the MongoDB test binary in one known folder so it can be cached between runs.
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22 # same as the Docker image
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Cache MongoDB test binary
+        uses: actions/cache@v4
+        with:
+          path: .cache/mongodb-binaries
+          key: mongodb-binary-${{ runner.os }}-${{ hashFiles('server/package-lock.json') }}
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+  client:
+    name: Client — typecheck, lint & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Production build
+        run: npm run build
+        env:
+          VITE_API_URL: http://localhost:5000
+
+  docker:
+    name: Docker — build & run the full stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the compose file
+        run: docker compose config --quiet
+      - name: Build images and start MongoDB, API and client
+        # --wait blocks until every container's healthcheck passes (fails the job otherwise).
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Smoke test
+        run: |
+          set -e
+          curl -fsS http://localhost:5000/ > /dev/null
+          curl -fsS http://localhost:5000/api/products | grep -q '"success":true'
+          # CORS lets the web client's origin call the API
+          curl -fsS -o /dev/null -D - -H 'Origin: http://localhost:5173' http://localhost:5000/api/products \
+            | grep -qi '^access-control-allow-origin: http://localhost:5173'
+          # nginx serves the app, and React routes fall back to index.html
+          curl -fsS http://localhost:5173/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:5173/messages | grep -q '<div id="root">'
+          # the API container must not run as root
+          test "$(docker compose exec -T server id -u)" != "0"
+          echo "Smoke test passed"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
