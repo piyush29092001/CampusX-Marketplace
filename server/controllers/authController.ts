@@ -26,8 +26,20 @@ if (!getApps().length) {
 type AuthResponse = AuthTokenBody | ApiErrorBody;
 type MessageResponse = ApiMessageBody | ApiErrorBody;
 
-const sendTokenResponse = (user: UserDocument, statusCode: number, res: Response<AuthResponse>) => {
-    const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, env.JWT_SECRET, {
+/**
+ * A session can be refreshed with its own JWT, but never beyond this age counted from
+ * the real login. Without a cap, refreshing before expiry would keep a token alive forever.
+ */
+const MAX_SESSION_AGE_SECONDS = 30 * 24 * 60 * 60;
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/**
+ * @param authAt when the user really logged in (seconds). Pass it only when refreshing,
+ *               so the new token keeps the original login time.
+ */
+const sendTokenResponse = (user: UserDocument, statusCode: number, res: Response<AuthResponse>, authAt = nowSeconds()) => {
+    const token = jwt.sign({ id: user._id, email: user.email, role: user.role, authAt }, env.JWT_SECRET, {
         expiresIn: env.JWT_EXPIRE,
     });
 
@@ -418,12 +430,18 @@ export const refreshSession: RequestHandler<unknown, AuthResponse, RefreshSessio
             const token = authHeader.split(' ')[1];
             try {
                 const decoded = verifyToken(token);
+                // Tokens issued before this change have no authAt: fall back to iat.
+                const authAt = decoded.authAt ?? decoded.iat ?? 0;
+                if (nowSeconds() - authAt > MAX_SESSION_AGE_SECONDS) {
+                    return res.status(401).json({ success: false, error: 'Token expired or invalid' });
+                }
+
                 const user = await User.findById(decoded.id);
                 if (!user) {
                     return res.status(401).json({ success: false, error: 'User not found' });
                 }
 
-                return sendTokenResponse(user, 200, res);
+                return sendTokenResponse(user, 200, res, authAt);
             } catch {
                 return res.status(401).json({ success: false, error: 'Token expired or invalid' });
             }

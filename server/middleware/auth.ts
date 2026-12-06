@@ -9,6 +9,10 @@ export interface JwtPayload {
     id: string;
     email?: string;
     role?: string;
+    /** When the user really logged in (seconds). Kept when a session is refreshed. */
+    authAt?: number;
+    /** Issued-at (seconds), added by jsonwebtoken. */
+    iat?: number;
 }
 
 /** Verifies a JWT and narrows the result to our payload shape. Throws if invalid. */

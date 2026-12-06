@@ -31,11 +31,10 @@ export const env = {
     /**
      * jsonwebtoken types expiresIn as a narrow template type ("7d", "1h", ...).
      * An env var is just a string, so it is cast here, in one place.
-     * NOTE: when unset this is undefined and tokens are issued WITHOUT expiry
-     * (unchanged behaviour, flagged for the security phase).
+     * Defaults to 7d: when unset, jsonwebtoken would issue tokens that NEVER expire.
      */
     get JWT_EXPIRE(): SignOptions['expiresIn'] {
-        return process.env.JWT_EXPIRE as SignOptions['expiresIn'];
+        return (process.env.JWT_EXPIRE || '7d') as SignOptions['expiresIn'];
     },
     get OPENROUTER_API_KEY(): string | undefined {
         return process.env.OPENROUTER_API_KEY;

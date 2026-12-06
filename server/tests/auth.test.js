@@ -310,6 +310,39 @@ describe('POST /api/auth/refresh-session', () => {
         expect(res.body.user.id).toBe(user._id.toString());
     });
 
+    it('keeps the original login time (authAt) in the refreshed token', async () => {
+        const user = await createUser();
+        const authAt = Math.floor(Date.now() / 1000) - 10 * 24 * 3600; // logged in 10 days ago
+        const old = jwt.sign({ id: user._id, authAt }, process.env.JWT_SECRET, { expiresIn: '1h' });
+        const res = await api().post('/api/auth/refresh-session').set('Authorization', `Bearer ${old}`).send({});
+        expect(res.status).toBe(200);
+        expect(jwt.decode(res.body.token).authAt).toBe(authAt);
+    });
+
+    it('refuses to refresh a session older than 30 days (401)', async () => {
+        const user = await createUser();
+        const authAt = Math.floor(Date.now() / 1000) - 31 * 24 * 3600;
+        const old = jwt.sign({ id: user._id, authAt }, process.env.JWT_SECRET, { expiresIn: '1h' });
+        const res = await api().post('/api/auth/refresh-session').set('Authorization', `Bearer ${old}`).send({});
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual({ success: false, error: 'Token expired or invalid' });
+    });
+
+    it('a fresh login sets authAt and a 7-day expiry by default', async () => {
+        const user = await createUser();
+        const saved = process.env.JWT_EXPIRE;
+        delete process.env.JWT_EXPIRE;
+        try {
+            const res = await api().post('/api/auth/login').send({ email: user.email, password: PASSWORD });
+            const payload = jwt.decode(res.body.token);
+            expect(payload.exp - payload.iat).toBe(7 * 24 * 3600);
+            expect(Math.abs(payload.authAt - payload.iat)).toBeLessThanOrEqual(1);
+        } finally {
+            if (saved === undefined) delete process.env.JWT_EXPIRE;
+            else process.env.JWT_EXPIRE = saved;
+        }
+    });
+
     it('returns 401 for an invalid JWT', async () => {
         const res = await api().post('/api/auth/refresh-session').set('Authorization', 'Bearer nope').send({});
         expect(res.status).toBe(401);
