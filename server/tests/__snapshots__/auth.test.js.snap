@@ -1,0 +1,55 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`GET /api/auth/me returns the current user profile 1`] = `
+{
+  "success": "boolean",
+  "user": {
+    "college": "string",
+    "department": "string",
+    "email": "string",
+    "emailVerified": "boolean",
+    "id": "string",
+    "name": "string",
+    "provider": "string",
+    "role": "string",
+  },
+}
+`;
+
+exports[`POST /api/auth/google creates a password-less Google user on first sign-in 1`] = `
+{
+  "success": "boolean",
+  "token": "string",
+  "user": {
+    "avatar": "string",
+    "college": "string",
+    "department": "string",
+    "email": "string",
+    "emailVerified": "boolean",
+    "id": "string",
+    "isVerified": "boolean",
+    "name": "string",
+    "provider": "string",
+    "role": "string",
+  },
+}
+`;
+
+exports[`POST /api/auth/login returns a JWT and the user profile on success 1`] = `
+{
+  "success": "boolean",
+  "token": "string",
+  "user": {
+    "avatar": "string",
+    "college": "string",
+    "department": "string",
+    "email": "string",
+    "emailVerified": "boolean",
+    "id": "string",
+    "isVerified": "boolean",
+    "name": "string",
+    "provider": "string",
+    "role": "string",
+  },
+}
+`;
