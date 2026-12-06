@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
-const User = require('./models/User');
-const connectDB = require('./config/db');
+const User = require('../models/User');
+const connectDB = require('../config/db');
 const bcrypt = require('bcrypt');
 require('dotenv').config();
 

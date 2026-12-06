@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
-const Conversation = require('./models/Conversation');
-const Message = require('./models/Message');
-const connectDB = require('./config/db');
+const Conversation = require('../models/Conversation');
+const Message = require('../models/Message');
+const connectDB = require('../config/db');
 require('dotenv').config();
 
 const merge = async () => {

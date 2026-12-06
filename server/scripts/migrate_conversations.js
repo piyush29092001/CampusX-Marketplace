@@ -5,8 +5,8 @@ async function migrateConversations() {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('Connected to DB for Migration...');
 
-    const Conversation = require('./models/Conversation');
-    const Message = require('./models/Message');
+    const Conversation = require('../models/Conversation');
+    const Message = require('../models/Message');
 
     const conversations = await Conversation.find({});
     console.log(`Found ${conversations.length} total conversations.`);
