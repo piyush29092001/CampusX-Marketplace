@@ -18,7 +18,12 @@ export interface ServerToClientEvents {
     message_deleted: (payload: { messageId: string; conversationId: string }) => void;
 }
 
-/** Events browsers send to the server. */
+/**
+ * Events browsers send to the server.
+ * These types describe what the client sends; the server still validates every payload
+ * at runtime (realtime/socketServer.ts) and ignores senderId/receiverId: it works out
+ * who should receive an event from the conversation itself.
+ */
 export interface ClientToServerEvents {
     /** Deprecated: messages are sent over HTTP now. Kept so old clients don't error. */
     send_message: (data: unknown) => void;
@@ -31,7 +36,7 @@ export interface ClientToServerEvents {
 
 export type InterServerEvents = Record<string, never>;
 
-/** Per-connection data, set by the auth middleware in server.ts. */
+/** Per-connection data, set by the auth middleware in realtime/socketServer.ts. */
 export interface SocketData {
     user: JwtPayload;
 }

@@ -9,7 +9,7 @@ export type OnlineUsers = Map<string, Set<string>>;
 /**
  * Replaces app.set('io') / app.get('io'), which returned `any`.
  *
- * Only server.ts (local / long-running server) calls setRealtime().
+ * Only attachSocketServer() (local / long-running server) calls setRealtime().
  * On Vercel serverless it is never called, so getRealtime() returns null and
  * controllers skip live updates, exactly as before.
  */
@@ -22,4 +22,4 @@ export const setRealtime = (io: TypedServer, onlineUsers: OnlineUsers): void => 
 export const getRealtime = () => realtime;
 
 export const getUserSockets = (onlineUsers: OnlineUsers, userId: string): string[] =>
-    onlineUsers.has(userId) ? Array.from(onlineUsers.get(userId)!) : [];
+    Array.from(onlineUsers.get(userId) ?? []);

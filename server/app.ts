@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler } from 'express';
 import cors from 'cors';
 import { env } from './config/env';
+import { allowedOrigins } from './config/cors';
 import authRoutes from './routes/authRoutes';
 import productRoutes from './routes/productRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
@@ -10,12 +11,6 @@ import aiRoutes from './routes/aiRoutes';
 const app = express();
 
 // Middleware
-const allowedOrigins = [
-    env.FRONTEND_URL ? env.FRONTEND_URL.replace(/\/$/, '') : null,
-    'http://localhost:5173',
-    'http://localhost:3000',
-].filter((origin): origin is string => Boolean(origin));
-
 // 1. Echo the request origin in CORS headers, so even a 500 downstream still
 //    reaches the browser with CORS headers (otherwise the real error is masked).
 app.use(
