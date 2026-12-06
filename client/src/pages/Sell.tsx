@@ -94,7 +94,11 @@ const Sell = () => {
         try {
             const res = await fetch(import.meta.env.VITE_API_URL + '/api/ai/analyze-listing', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    // The AI endpoint requires a login (it spends paid API quota).
+                    'Authorization': `Bearer ${localStorage.getItem('lumina_token') ?? ''}`
+                },
                 body: JSON.stringify({ ...productData, productImages: images })
             });
 

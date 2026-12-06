@@ -72,7 +72,10 @@ describe('wrong types are rejected with 400 and field paths', () => {
     });
 
     it('AI: productImages must be an array of strings', async () => {
-        const res = await api().post('/api/ai/analyze-listing').send({ productName: 'x', productImages: [{}] });
+        const res = await api()
+            .post('/api/ai/analyze-listing')
+            .set(auth(await createUser()))
+            .send({ productName: 'x', productImages: [{}] });
         expectValidationError(res, 'productImages.0');
     });
 });
