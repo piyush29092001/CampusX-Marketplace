@@ -116,7 +116,7 @@ When deploying in Vercel, the Root Directory should be set to: `server` (or if y
   TypeScript files it imports.
 - `vercel.json` rewrites every request to the `/api` function (`api/index.ts`).
 - `api/index.ts` imports the Express app (`app.ts`); Socket.IO does not run on Vercel.
-- Vercel's compile step does not fail on type errors. Run `npm run typecheck` (and, later, CI) before deploying.
+- Vercel's compile step does not fail on type errors. CI runs `npm run typecheck` on every pull request; run it locally before deploying a hotfix.
 
 ### Required Environment Variables
 Add ALL of these variables in the Vercel Dashboard BEFORE deployment:
