@@ -34,8 +34,22 @@ npm start            # node dist/server.js (run compile first)
 | `models/` | Mongoose models with TypeScript interfaces |
 | `realtime/` | Holds the Socket.IO server when one is running |
 | `config/env.ts` | Typed access to environment variables |
+| `rateLimit/` | Rate limiting: rules (`rules.ts`), Express middleware, Redis and in-memory stores |
 
 Local development uses `PORT` (usually 5000), `MONGO_URI`, and other environment variables defined in `.env`.
+
+## Rate limiting
+
+Abusable or expensive routes are rate limited (login, sign-up, OTP, Google sign-in,
+AI analysis, messages, new listings). All limits live in `rateLimit/rules.ts`.
+
+- **Production (Vercel):** set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+  Every serverless instance then shares one counter in Upstash Redis. Without them each
+  instance counts on its own, which an attacker can spread requests across.
+- **Local:** leave them empty; an in-memory store is used.
+- Over the limit: `429 { success: false, error: 'RATE_LIMIT', message }` with a `Retry-After` header.
+- If Redis is unreachable, requests are allowed (fail open) and the error is logged.
+- Per-IP limits use the real client IP on Vercel (`trust proxy` is enabled only there).
 
 ## Tests
 
@@ -73,6 +87,7 @@ When deploying in Vercel, the Root Directory should be set to: `server` (or if y
 ### Required Environment Variables
 Add ALL of these variables in the Vercel Dashboard BEFORE deployment:
 - `MONGO_URI` *(Required: The backend now uses caching to keep DB alive in serverless environment)*
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` *(Required for real rate limiting, see above)*
 - `JWT_SECRET`
 - `JWT_EXPIRE`
 - `NODE_ENV`
