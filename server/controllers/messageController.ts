@@ -6,6 +6,7 @@ import Message, { type IMessage, type MessageType } from '../models/Message';
 import Product from '../models/Product';
 import User from '../models/User';
 import sendEmail from '../utils/sendEmail';
+import { escapeHtml } from '../utils/escapeHtml';
 import { getRealtime, getUserSockets } from '../realtime';
 import type { ApiDataBody, ApiErrorBody } from '../types/api';
 import type { SendMessageBody, StartConversationBody } from '../validation/schemas';
@@ -289,7 +290,23 @@ export const sendMessage: RequestHandler<
             return res.status(403).json({ success: false, error: 'Unauthorized to send to this conversation' });
         }
 
-        // KNOWN BUG (security phase): receiverId is not checked against the participants.
+        // The receiver must be the OTHER participant. Before, any user id was accepted,
+        // so a user could message (and trigger emails to) anyone on the platform.
+        if (!receiverId || receiverId === senderId || !isParticipant(conversation.participants, receiverId)) {
+            return res.status(403).json({ success: false, error: 'Receiver is not part of this conversation' });
+        }
+
+        // A reply must quote a message from this same conversation. Otherwise the reply
+        // preview (populated on GET) would leak the text of someone else's message.
+        if (replyTo) {
+            const quoted = mongoose.isValidObjectId(replyTo)
+                ? await Message.exists({ _id: replyTo, conversation: conversation._id })
+                : null;
+            if (!quoted) {
+                return res.status(400).json({ success: false, error: 'Invalid reply target' });
+            }
+        }
+
         const newMessage = await Message.create({
             conversation: conversationId,
             sender: senderId,
@@ -334,13 +351,14 @@ export const sendMessage: RequestHandler<
                     const receiverUser = await User.findById(receiver);
                     if (receiverUser && receiverUser.email) {
                         const preview = type === 'image' ? '[IMAGE ATTACHMENT]' : text || '';
+                        // The HTML version escapes user text; the plain-text version needs no escaping.
                         sendEmail({
                             email: receiverUser.email,
                             subject: `New message received on CampusX`,
                             html: `
                             <h2>You have a new unread message on CampusX!</h2>
                             <p><strong>From:</strong> A user on CampusX</p>
-                            <p><strong>Message:</strong> ${preview}</p>
+                            <p><strong>Message:</strong> ${escapeHtml(preview)}</p>
                             <p><a href="https://campus-x-marketplace-asrh.vercel.app/messages">Log in to your account</a> to reply to this message!</p>
                         `,
                             text: `You have a new unread message on CampusX!\n\nMessage: ${preview}\n\nLog in to reply.`,

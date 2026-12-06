@@ -119,13 +119,43 @@ describe('POST /api/messages/send', () => {
         expect(res.body).toEqual({ success: false, error: 'Unauthorized to send to this conversation' });
     });
 
-    // KNOWN BUG (fix planned): receiverId is not checked against the participants.
-    it('CURRENT BEHAVIOUR: accepts a receiver who is not in the conversation', async () => {
+    // Fixed in the security phase: any user id used to be accepted as receiver.
+    it('returns 403 when the receiver is not in the conversation', async () => {
         const { buyer, convoId } = await startChat();
         const stranger = await createUser();
         const res = await send(buyer, convoId, stranger);
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ success: false, error: 'Receiver is not part of this conversation' });
+        expect(await Message.countDocuments()).toBe(1); // only the automatic first message
+    });
+
+    it('returns 403 when the sender names themself as receiver', async () => {
+        const { buyer, convoId } = await startChat();
+        const res = await send(buyer, convoId, buyer);
+        expect(res.status).toBe(403);
+    });
+
+    it('accepts a reply to a message in the same conversation', async () => {
+        const { seller, buyer, convoId } = await startChat();
+        const first = await send(buyer, convoId, seller);
+        const res = await send(seller, convoId, buyer, { replyTo: first.body.data._id });
         expect(res.status).toBe(200);
-        expect(res.body.data.receiver).toBe(stranger._id.toString());
+        expect(res.body.data.replyTo).toBe(first.body.data._id);
+    });
+
+    it('rejects a reply that quotes a message from another conversation (400)', async () => {
+        const a = await startChat();
+        const b = await startChat();
+        const secret = await send(a.buyer, a.convoId, a.seller, { text: 'private' });
+        const res = await send(b.buyer, b.convoId, b.seller, { replyTo: secret.body.data._id });
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ success: false, error: 'Invalid reply target' });
+    });
+
+    it('rejects a malformed replyTo id (400)', async () => {
+        const { seller, buyer, convoId } = await startChat();
+        const res = await send(buyer, convoId, seller, { replyTo: 'not-an-id' });
+        expect(res.status).toBe(400);
     });
 
     // KNOWN BUG (fix planned): without Socket.IO (which is the case on Vercel),
