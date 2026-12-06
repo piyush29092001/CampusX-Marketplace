@@ -1,24 +1,30 @@
 import mongoose from 'mongoose';
 import { env } from './env';
 
-let isConnected = false;
+/** The connection attempt in progress, shared by concurrent cold-start requests. */
+let connecting: Promise<typeof mongoose> | null = null;
 
+/**
+ * Connects once and reuses the connection (serverless instances stay warm between requests).
+ *
+ * Throws when the database is unreachable. Before, the error was only logged in production,
+ * so every request went on to Mongoose and hung until its 10 s buffer timeout. Now the
+ * caller decides: api/index.ts answers 503 at once, server.ts exits.
+ */
 const connectDB = async (): Promise<void> => {
-    if (isConnected) {
-        console.log('=> using existing database connection');
-        return;
-    }
+    // readyState 1 = connected. (A boolean flag stayed "true" after a dropped connection.)
+    if (mongoose.connection.readyState === 1) return;
+
+    if (!env.MONGO_URI) throw new Error('MONGO_URI is not set');
 
     try {
-        // MONGO_URI may be undefined; mongoose then throws and we log it below (same as before).
-        const conn = await mongoose.connect(env.MONGO_URI as string);
-        isConnected = conn.connections[0].readyState === 1;
+        connecting ??= mongoose.connect(env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+        const conn = await connecting;
         console.log(`MongoDB Connected: ${conn.connection.host}`);
     } catch (error) {
-        console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
-        if (env.NODE_ENV !== 'production') {
-            process.exit(1);
-        }
+        connecting = null; // let the next request try again
+        console.error(`MongoDB connection error: ${error instanceof Error ? error.message : String(error)}`);
+        throw error;
     }
 };
 
