@@ -51,6 +51,40 @@ AI analysis, messages, new listings). All limits live in `rateLimit/rules.ts`.
 - If Redis is unreachable, requests are allowed (fail open) and the error is logged.
 - Per-IP limits use the real client IP on Vercel (`trust proxy` is enabled only there).
 
+## Performance
+
+```bash
+npx tsx scripts/benchmark.js <label>   # writes scripts/benchmark-results/<label>.json
+```
+
+The benchmark seeds an **in-memory** MongoDB (300 listings with 2 base64 photos each,
+40 conversations, ~1,500 messages), calls the real app over HTTP, and asks MongoDB to
+explain the hot queries. It never touches the real database.
+
+**Indexes** (declared in the models, built by Mongoose on startup):
+
+| Collection | Index | Serves |
+|---|---|---|
+| products | `{status, createdAt:-1}` | home / search feed |
+| products | `{status, category, createdAt:-1}` | category filter |
+| products | `{seller, createdAt:-1}` | My Listings, dashboard |
+| conversations | `{participants, lastMessageAt:-1}` | inbox |
+| messages | `{conversation, createdAt:-1}` | chat history |
+| messages | `{receiver, status}` | unread counts, mark as read |
+
+Result (`before.json` → `after.json`): all 8 hot queries went from a full collection scan
+(COLLSCAN) to an index scan (IXSCAN), and MongoDB now reads only the documents it returns
+(e.g. chat history: 1,470 → 50 read; feed: 300 → 12). Response times at this data size are
+unchanged, because they are dominated by the size of base64 photos in the responses
+(feed 3.6 MB, My Listings 18 MB). Shrinking those needs image storage changes (Cloudinary).
+
+**Opt-in pagination:** `GET /api/products/my-listings` and `GET /api/messages/conversations`
+accept `?page=&limit=` (limit max 50). Without them, responses are exactly as before; with them,
+a `pagination: { total, limit, page, pages }` object is added.
+
+**Frontend:** pages are lazy-loaded (`React.lazy`), and Firebase and the emoji picker load only
+when needed. Main bundle: 917 KB (253 KB gzip) → 297 KB (94 KB gzip).
+
 ## Tests
 
 ```bash
