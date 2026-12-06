@@ -108,6 +108,41 @@ describe('POST /api/auth/verify-email', () => {
         expect(res.body.error).toBe('INVALID_OTP');
     });
 
+    it('locks the code after 5 wrong attempts, even if the 6th is correct', async () => {
+        const { email, otp } = await registerAndGetOtp();
+        const wrong = otp === '111111' ? '222222' : '111111';
+        for (let i = 0; i < 5; i++) {
+            const res = await api().post('/api/auth/verify-email').send({ email, otp: wrong });
+            expect(res.body.error).toBe('INVALID_OTP');
+        }
+        const res = await api().post('/api/auth/verify-email').send({ email, otp });
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({
+            success: false,
+            error: 'OTP_EXPIRED',
+            message: 'Too many wrong attempts. Please request a new code.',
+        });
+        expect((await User.findOne({ email })).emailVerified).toBe(false);
+    });
+
+    it('counts parallel wrong guesses (no race past the limit)', async () => {
+        const { email, otp } = await registerAndGetOtp();
+        const wrong = otp === '111111' ? '222222' : '111111';
+        const results = await Promise.all(
+            Array.from({ length: 10 }, () => api().post('/api/auth/verify-email').send({ email, otp: wrong }))
+        );
+        expect(results.filter((r) => r.body.error === 'INVALID_OTP')).toHaveLength(5);
+        expect((await User.findOne({ email }).select('+otpAttempts')).otpAttempts).toBe(5);
+    });
+
+    it('a new code from resend-otp resets the attempt counter', async () => {
+        const { email } = await registerAndGetOtp();
+        await User.updateOne({ email }, { otpAttempts: 5, otpExpiresAt: new Date(Date.now() + 60 * 1000) });
+        await api().post('/api/auth/resend-otp').send({ email });
+        const res = await api().post('/api/auth/verify-email').send({ email, otp: lastOtp() });
+        expect(res.status).toBe(200);
+    });
+
     it('rejects an expired OTP with 400 OTP_EXPIRED', async () => {
         const { email, otp } = await registerAndGetOtp();
         await User.updateOne({ email }, { otpExpiresAt: new Date(Date.now() - 1000) });

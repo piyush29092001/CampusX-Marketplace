@@ -49,9 +49,16 @@ const sendTokenResponse = (user: UserDocument, statusCode: number, res: Response
     });
 };
 
+/** 6-digit code from a cryptographically secure source (upper bound is exclusive). */
 const generateOTP = (): string => {
-    return crypto.randomInt(100000, 999999).toString();
+    return crypto.randomInt(100000, 1000000).toString();
 };
+
+/**
+ * Wrong guesses allowed per code. A 6-digit code has 900,000 values, so 5 guesses give
+ * an attacker a 1 in 180,000 chance; after that a new code must be requested.
+ */
+const MAX_OTP_ATTEMPTS = 5;
 
 const validatePassword = (password: string): boolean => {
     const minLength = 8;
@@ -101,6 +108,7 @@ export const register: RequestHandler<unknown, MessageResponse, RegisterBody> = 
 
             existingUser.otpHash = otpHash;
             existingUser.otpExpiresAt = otpExpiresAt;
+            existingUser.otpAttempts = 0;
             existingUser.password = password;
             // name is required by the schema; an empty value fails validation on save, as before.
             existingUser.name = name as string;
@@ -183,6 +191,21 @@ export const verifyEmail: RequestHandler<unknown, MessageResponse, VerifyEmailBo
             });
         }
 
+        // Count this guess atomically BEFORE checking it, so parallel requests cannot
+        // all read "0 attempts" and get unlimited guesses. `$not: { $gte }` also matches
+        // users created before this field existed.
+        const counted = await User.updateOne(
+            { _id: user._id, otpAttempts: { $not: { $gte: MAX_OTP_ATTEMPTS } } },
+            { $inc: { otpAttempts: 1 } }
+        );
+        if (counted.modifiedCount === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'OTP_EXPIRED',
+                message: 'Too many wrong attempts. Please request a new code.',
+            });
+        }
+
         const isMatch = await bcrypt.compare(otp, user.otpHash);
         if (!isMatch) {
             return res
@@ -193,6 +216,7 @@ export const verifyEmail: RequestHandler<unknown, MessageResponse, VerifyEmailBo
         user.emailVerified = true;
         user.otpHash = undefined;
         user.otpExpiresAt = undefined;
+        user.otpAttempts = undefined;
         await user.save();
 
         return res.status(200).json({ success: true, message: 'Email verified successfully.' });
@@ -237,6 +261,7 @@ export const resendOtp: RequestHandler<unknown, MessageResponse, ResendOtpBody> 
         const salt = await bcrypt.genSalt(10);
         user.otpHash = await bcrypt.hash(otp, salt);
         user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+        user.otpAttempts = 0;
         await user.save();
 
         try {
@@ -288,10 +313,12 @@ export const login: RequestHandler<unknown, AuthResponse, LoginBody> = async (re
         }
 
         if (!user.emailVerified) {
-            const otp = Math.floor(100000 + Math.random() * 900000).toString();
+            // Was Math.random(), which is predictable; every OTP now uses crypto.
+            const otp = generateOTP();
             const salt = await bcrypt.genSalt(10);
             user.otpHash = await bcrypt.hash(otp, salt);
             user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+            user.otpAttempts = 0;
             await user.save();
 
             try {

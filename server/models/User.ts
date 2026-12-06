@@ -16,6 +16,8 @@ export interface IUser {
     emailVerified: boolean;
     otpHash?: string;
     otpExpiresAt?: Date;
+    /** Wrong guesses against the current OTP (reset whenever a new OTP is issued). */
+    otpAttempts?: number;
     avatar: string;
     role: UserRole;
     savedProducts: Types.ObjectId[];
@@ -78,6 +80,11 @@ const userSchema = new Schema<IUser, UserModel, IUserMethods>(
         },
         otpExpiresAt: {
             type: Date,
+            select: false,
+        },
+        otpAttempts: {
+            type: Number,
+            default: 0,
             select: false,
         },
         avatar: {
