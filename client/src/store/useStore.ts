@@ -1,6 +1,4 @@
 import { create } from 'zustand';
-import { auth } from '../firebase';
-import { signOut } from 'firebase/auth';
 import type { AuthUser } from '../types/api';
 
 interface AppState {
@@ -47,6 +45,8 @@ const useStore = create<AppState>((set) => ({
     logout: async () => {
         localStorage.removeItem('lumina_token');
         try {
+            // Loaded on demand: Firebase is large and only Google sign-in needs it.
+            const [{ auth }, { signOut }] = await Promise.all([import('../firebase'), import('firebase/auth')]);
             await signOut(auth);
         } catch {
             // Firebase signOut may fail if no session — safe to ignore

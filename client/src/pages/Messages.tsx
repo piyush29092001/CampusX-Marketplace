@@ -1,9 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, Send, FileImage, ShieldCheck, Smile, X, ArrowDown, Trash2, Reply } from 'lucide-react';
 import { getSocket } from '../services/socket';
-import EmojiPicker, { Theme } from 'emoji-picker-react';
-import type { EmojiClickData } from 'emoji-picker-react';
+import type { EmojiClickData, Theme } from 'emoji-picker-react';
+
+// The emoji picker is ~260 KB: download it only when someone opens it, not with the chat page.
+// (Type-only imports above add nothing to the bundle; the theme is passed as its string value.)
+const EmojiPicker = lazy(() => import('emoji-picker-react'));
+const DARK_THEME = 'dark' as Theme;
 import type { ApiData, ChatUser, Conversation, Id, Message, MessageStatus, ReplyPreview, SendMessageResponse } from '../types/api';
 import { decodeToken } from '../utils/token';
 
@@ -709,7 +713,7 @@ const Messages = () => {
                                 <div className="p-4 border-t border-[#17172A] bg-white flex flex-col z-10 relative w-full">
                                     {showEmojiPicker && (
                                         <div ref={emojiContainerRef} className="absolute bottom-full mb-2 left-4 z-50 shadow-hard border border-[#17172A] animate-in slide-in-from-bottom-2 fade-in">
-                                            <EmojiPicker onEmojiClick={(e: EmojiClickData) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme={Theme.DARK} />
+                                            <Suspense fallback={null}><EmojiPicker onEmojiClick={(e: EmojiClickData) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme={DARK_THEME} /></Suspense>
                                         </div>
                                     )}
 
@@ -971,7 +975,7 @@ const Messages = () => {
                         <div className="shrink-0 w-full z-50 bg-[#fcf8ff] flex flex-col relative">
                             {showEmojiPicker && (
                                 <div ref={emojiContainerRef} className="absolute bottom-full right-2 mb-2 border border-[#17172A] shadow-[4px_4px_0_#17172A] z-[60]">
-                                    <EmojiPicker onEmojiClick={(e: EmojiClickData) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme={Theme.DARK} width={300} height={350} />
+                                    <Suspense fallback={null}><EmojiPicker onEmojiClick={(e: EmojiClickData) => { setText(prev => prev + e.emoji); setShowEmojiPicker(false); }} theme={DARK_THEME} width={300} height={350} /></Suspense>
                                 </div>
                             )}
 

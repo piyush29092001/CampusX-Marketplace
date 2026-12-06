@@ -1,23 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
-import Search from './pages/Search';
-import ProductDetails from './pages/ProductDetails';
-import Sell from './pages/Sell';
-import EditListing from './pages/EditListing';
-import Profile from './pages/Profile';
-import Messages from './pages/Messages';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import Verify from './pages/Verify';
 import Footer from './components/Footer';
 import BottomNav from './components/BottomNav';
 import useStore from './store/useStore';
 import { Toaster } from 'react-hot-toast';
-import { auth } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
 import type { AuthTokenResponse, MeResponse } from './types/api';
+
+// Code splitting: each page below is its own file, downloaded the first time it is opened.
+// Home stays in the main bundle because almost every visit starts there. Heavy libraries
+// used by one page (emoji picker, image cropper, image compression) move out with it.
+const Search = lazy(() => import('./pages/Search'));
+const ProductDetails = lazy(() => import('./pages/ProductDetails'));
+const Sell = lazy(() => import('./pages/Sell'));
+const EditListing = lazy(() => import('./pages/EditListing'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Messages = lazy(() => import('./pages/Messages'));
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
+const Verify = lazy(() => import('./pages/Verify'));
+
+/** Shown for the moment a page's code is downloading (usually a few ms). */
+const PageLoading = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <p className="font-metadata text-metadata text-on-surface-variant uppercase tracking-widest animate-pulse">LOADING...</p>
+  </div>
+);
 
 function App() {
   const { isDarkMode, login, setUser, setAuthLoading } = useStore();
@@ -62,6 +71,9 @@ function App() {
       }
 
       // Strategy 2: Firebase onAuthStateChanged for Google users
+      // Firebase (~590 KB of source) is loaded only here, when there is no valid JWT, instead
+      // of in the main bundle: a returning user with a valid token never downloads it.
+      const [{ auth }, { onAuthStateChanged }] = await Promise.all([import('./firebase'), import('firebase/auth')]);
       const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
         if (firebaseUser) {
           try {
@@ -110,6 +122,7 @@ function App() {
       <div className={`min-h-[100dvh] flex flex-col bg-surface text-on-surface font-body-md relative pt-[64px] md:pt-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0`}>
         <Navbar />
         <main className="w-full relative flex-1">
+          <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<Search />} />
@@ -122,6 +135,7 @@ function App() {
             <Route path="/signup" element={<Signup />} />
             <Route path="/verify" element={<Verify />} />
           </Routes>
+          </Suspense>
         </main>
         <Footer />
         <BottomNav />
