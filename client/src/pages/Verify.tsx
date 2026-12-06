@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import type { ApiMessage } from '../types/api';
+import { userFacingMessage } from '../utils/apiError';
 
 const Verify = () => {
     const navigate = useNavigate();
@@ -116,7 +117,7 @@ const Verify = () => {
                 setTimeout(() => navigate('/login'), 1500);
             } else {
                 console.error("Verification Server Rejection:", data?.error || data?.message);
-                toast.error('We could not verify your code. Please try again.', { id: 'verify' });
+                toast.error(userFacingMessage(data) ?? 'We could not verify your code. Please try again.', { id: 'verify' });
             }
         } catch (error) {
             console.error("Verification Network Exception:", error);
@@ -151,7 +152,7 @@ const Verify = () => {
                 if (data?.code === 'EMAIL_DELIVERY_FAILED') {
                     toast.error('We could not send a verification email to that address. Please try again later.', { id: 'resend', duration: 5000 });
                 } else {
-                    toast.error('Something went wrong. Please try again in a moment.', { id: 'resend' });
+                    toast.error(userFacingMessage(data) ?? 'Something went wrong. Please try again in a moment.', { id: 'resend' });
                 }
             }
         } catch (error) {

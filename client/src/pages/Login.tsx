@@ -5,6 +5,7 @@ import { auth, provider } from '../firebase';
 import { signInWithPopup } from 'firebase/auth';
 import useStore from '../store/useStore';
 import type { AuthTokenResponse } from '../types/api';
+import { userFacingMessage } from '../utils/apiError';
 
 const Login = () => {
     const { login, setUser } = useStore();
@@ -80,7 +81,7 @@ const Login = () => {
                     toast.error('This account uses Google Sign-In. Please continue with Google.', { id: 'login', duration: 5000 });
                 } else {
                     console.error("Login Server Rejection:", data?.error || data?.message);
-                    toast.error('Login failed. Please try again in a moment.', { id: 'login' });
+                    toast.error(userFacingMessage(data) ?? 'Login failed. Please try again in a moment.', { id: 'login' });
                     if (data?.error === 'EMAIL_NOT_VERIFIED') {
                         navigate(`/verify?email=${encodeURIComponent(email)}`);
                     }

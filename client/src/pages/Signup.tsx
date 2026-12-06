@@ -5,6 +5,7 @@ import type { ApiMessage, AuthTokenResponse } from '../types/api';
 import { auth, provider } from '../firebase';
 import { signInWithPopup } from 'firebase/auth';
 import useStore from '../store/useStore';
+import { userFacingMessage } from '../utils/apiError';
 
 const Signup = () => {
     const navigate = useNavigate();
@@ -99,7 +100,7 @@ const Signup = () => {
                 if (data?.code === 'EMAIL_DELIVERY_FAILED') {
                     toast.error('We could not send a verification email to that address. Please verify it and try again.', { id: 'reg', duration: 5000 });
                 } else {
-                    toast.error("We couldn't create your account. Please try again.", { id: 'reg' });
+                    toast.error(userFacingMessage(data) ?? "We couldn't create your account. Please try again.", { id: 'reg' });
                 }
             }
         } catch (error) {
