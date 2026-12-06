@@ -1,0 +1,14 @@
+# Keep secrets, local builds and test artefacts out of the image (and the build context).
+.env
+.env.*
+!.env.example
+node_modules
+dist
+coverage
+tests
+scripts
+*.log
+serviceAccountKey.json
+firebase-adminsdk*.json
+Dockerfile
+.dockerignore
