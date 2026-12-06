@@ -10,6 +10,12 @@ import aiRoutes from './routes/aiRoutes';
 
 const app = express();
 
+// req.ip must be the real client IP for per-IP rate limits.
+// On Vercel there is exactly one proxy in front of us, and it OVERWRITES X-Forwarded-For
+// with the real client IP, so trusting one hop is safe. Locally (or anywhere without that
+// proxy) the header is ignored: a client could otherwise fake it to dodge limits.
+app.set('trust proxy', env.VERCEL ? 1 : false);
+
 // Middleware
 // 1. Echo the request origin in CORS headers, so even a 500 downstream still
 //    reaches the browser with CORS headers (otherwise the real error is masked).

@@ -10,13 +10,18 @@ import {
 } from '../controllers/productController';
 import { protect } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
+import { rateLimit } from '../rateLimit/middleware';
+import { RULES } from '../rateLimit/rules';
 import { createProductBody, updateProductBody, updateProductStatusBody } from '../validation/schemas';
 
 const router = Router();
 
 router.get('/my-listings', protect, getMyListings);
 
-router.route('/').get(getProducts).post(protect, validateBody(createProductBody), createProduct);
+router
+    .route('/')
+    .get(getProducts)
+    .post(protect, rateLimit(RULES.listingUser, 'user'), validateBody(createProductBody), createProduct);
 
 router
     .route('/:id')

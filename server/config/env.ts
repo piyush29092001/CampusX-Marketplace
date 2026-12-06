@@ -48,4 +48,15 @@ export const env = {
     get RESEND_FROM_EMAIL(): string {
         return process.env.RESEND_FROM_EMAIL || 'LUMINA <onboarding@resend.dev>';
     },
+    /** Upstash Redis (REST). Both set => shared rate limits; otherwise in-memory limits. */
+    get UPSTASH_REDIS_REST_URL(): string | undefined {
+        return process.env.UPSTASH_REDIS_REST_URL;
+    },
+    get UPSTASH_REDIS_REST_TOKEN(): string | undefined {
+        return process.env.UPSTASH_REDIS_REST_TOKEN;
+    },
+    /** Set to "1" by Vercel on every deployment. */
+    get VERCEL(): boolean {
+        return process.env.VERCEL === '1';
+    },
 };
