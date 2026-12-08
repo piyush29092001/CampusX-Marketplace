@@ -88,6 +88,8 @@ const messageSchema = new Schema<IMessage>(
 messageSchema.index({ conversation: 1, createdAt: -1 });
 // "Messages I received": unread/mark-as-read and dashboard inquiry counts.
 messageSchema.index({ receiver: 1, status: 1 });
+// Open-chat polling: "what changed in this conversation since my last check".
+messageSchema.index({ conversation: 1, updatedAt: 1 });
 
 const Message = model<IMessage>('Message', messageSchema);
 
