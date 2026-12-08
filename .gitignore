@@ -21,3 +21,10 @@ Thumbs.db
 
 serviceAccountKey.json
 firebase-adminsdk*.json
+
+# Local scratch / debug scripts (never committed)
+_scratch/
+coverage/
+
+# Image migration backups (contain every original photo)
+server/scripts/backups/

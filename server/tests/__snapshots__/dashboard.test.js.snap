@@ -1,0 +1,25 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`GET /api/dashboard/overview returns the seller metrics 1`] = `
+{
+  "data": {
+    "activeListings": "number",
+    "buyerInquiries": "number",
+    "itemsSold": "number",
+    "recentTransactions": [
+      {
+        "_id": "string",
+        "createdAt": "string",
+        "images": [
+          "string",
+        ],
+        "price": "number",
+        "status": "string",
+        "title": "string",
+      },
+    ],
+    "totalViews": "number",
+  },
+  "success": "boolean",
+}
+`;

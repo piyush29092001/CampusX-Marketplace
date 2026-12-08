@@ -1,0 +1,66 @@
+# Full local stack in one command: MongoDB + API (with Socket.IO) + web client.
+#
+#   docker compose --env-file client/.env up --build
+#
+#   web  http://localhost:5173      api  http://localhost:5000      mongo  localhost:27017
+#
+# API keys come from server/.env (RESEND_*, OPENROUTER_*), which is never copied into an
+# image. JWT_SECRET is a separate local value (set JWT_SECRET in your shell to change it),
+# so a token made locally is never valid in production. "--env-file client/.env" only supplies the public Firebase web
+# config for Google sign-in; without it everything else still works.
+#
+# SAFETY: the values under "environment" override server/.env, so this stack always uses
+# the local MongoDB and in-memory rate limits, never the production database or Redis.
+
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db # data survives "docker compose down" (not "down -v")
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build: ./server
+    env_file:
+      - path: ./server/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/collegemart
+      FRONTEND_URL: http://localhost:5173
+      UPSTASH_REDIS_REST_URL: ""
+      UPSTASH_REDIS_REST_TOKEN: ""
+      JWT_SECRET: ${JWT_SECRET:-local-docker-only-secret-change-me}
+    ports:
+      - "5000:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./client
+      args:
+        # The browser calls the API directly, so this is the address as seen from YOUR machine.
+        VITE_API_URL: http://localhost:5000
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+        VITE_FIREBASE_MEASUREMENT_ID: ${VITE_FIREBASE_MEASUREMENT_ID:-}
+    ports:
+      - "5173:80" # 5173 is already an allowed CORS origin
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:
