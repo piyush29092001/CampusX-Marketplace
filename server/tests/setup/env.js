@@ -13,3 +13,7 @@ process.env.OPENROUTER_API_KEY = 'test-openrouter-key';
 process.env.UPSTASH_REDIS_REST_URL = '';
 process.env.UPSTASH_REDIS_REST_TOKEN = '';
 process.env.VERCEL = '';
+// Same for Cloudinary: tests that need it set their own fake values.
+process.env.CLOUDINARY_CLOUD_NAME = '';
+process.env.CLOUDINARY_API_KEY = '';
+process.env.CLOUDINARY_API_SECRET = '';

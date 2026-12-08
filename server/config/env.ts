@@ -42,6 +42,13 @@ export const env = {
     get OPENROUTER_MODEL(): string {
         return process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it:free';
     },
+    /** Comma-separated models tried in order when OPENROUTER_MODEL is busy or failing. */
+    get OPENROUTER_FALLBACK_MODELS(): string {
+        return (
+            process.env.OPENROUTER_FALLBACK_MODELS ??
+            'meta/muse-ember-1.1:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free'
+        );
+    },
     get RESEND_API_KEY(): string | undefined {
         return process.env.RESEND_API_KEY;
     },
