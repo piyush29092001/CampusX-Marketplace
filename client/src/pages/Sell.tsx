@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Upload, AlertCircle, ShieldCheck, CheckSquare, Edit3 } from 'lucide-react';
 import ImageCropModal from '../components/ImageCropModal';
-import { uploadListingImages } from '../utils/images';
+import { shrinkImage, uploadListingImages } from '../utils/images';
 import type { AnalyzedListing, AnalyzeListingResponse, ApiData, Product } from '../types/api';
 
 type AiStatus = 'IDLE' | 'LOADING' | 'SUCCESS' | 'ERROR';
@@ -13,6 +13,20 @@ interface FinalData {
     price: string | number;
     description: string;
 }
+
+/**
+ * The form and the AI use NEW / LIKE_NEW / GOOD / FAIR / POOR; the API stores
+ * 'Like New' | 'Good' | 'Fair' | 'Poor'. Without this every listing was saved as 'Good'.
+ */
+const CONDITION_TO_API: Record<string, string> = {
+    NEW: 'Like New',
+    LIKE_NEW: 'Like New',
+    GOOD: 'Good',
+    FAIR: 'Fair',
+    POOR: 'Poor',
+};
+const toListingCondition = (value: string): string =>
+    CONDITION_TO_API[value.trim().toUpperCase().replace(/\s+/g, '_')] ?? 'Good';
 
 const Sell = () => {
     const navigate = useNavigate();
@@ -101,7 +115,9 @@ const Sell = () => {
                     // The AI endpoint requires a login (it spends paid API quota).
                     'Authorization': `Bearer ${localStorage.getItem('lumina_token') ?? ''}`
                 },
-                body: JSON.stringify({ ...productData, productImages: images })
+                // Small copies: the AI only needs to see the item, and full photos can pass
+                // Vercel's 4.5 MB request limit.
+                body: JSON.stringify({ ...productData, productImages: await Promise.all(images.map((img) => shrinkImage(img))) })
             });
 
             clearInterval(messageInterval);
@@ -138,7 +154,15 @@ const Sell = () => {
 
     const handleManualFallback = () => {
         setAiStatus('IDLE');
+        setAiResponse(null);
         setStep(4);
+    };
+
+    const continueToPreview = () => {
+        if (!(Number(finalData.price) > 0)) return alert('Please enter a price.');
+        if (!finalData.condition) return alert('Please select the condition.');
+        if (!finalData.description.trim()) return alert('Please write a short description.');
+        setStep(5);
     };
 
     const handlePublish = async () => {
@@ -168,8 +192,7 @@ const Sell = () => {
                 subcategory: aiResponse?.subcategory || '',
                 tags: aiResponse?.tags || [],
                 searchKeywords: aiResponse?.searchKeywords || [],
-                condition: ['Like New', 'Good', 'Fair', 'Poor'].includes(finalData.condition)
-                    ? finalData.condition : 'Good',
+                condition: toListingCondition(finalData.condition),
                 images: uploaded.length > 0 ? uploaded : ['default']
             };
 
@@ -323,7 +346,7 @@ const Sell = () => {
                     {step === 4 && (
                         <div className="flex flex-col gap-4 md:gap-6 animate-fade-in">
                             <h2 className="text-lg md:text-xl font-bold uppercase flex flex-col md:flex-row items-start md:items-center justify-between gap-2 md:gap-0">
-                                <span>04 // AI_ANALYSIS_REVIEW</span>
+                                <span>{aiResponse ? '04 // AI_ANALYSIS_REVIEW' : '04 // LISTING_DETAILS'}</span>
                                 {aiResponse && <span className="text-[10px] bg-[#f5f2ff] text-[#250fc2] border border-[#250fc2] px-2 py-1 flex items-center gap-1 w-fit"><ShieldCheck className="w-3 h-3" /> AI_GENERATED</span>}
                             </h2>
 
@@ -418,7 +441,35 @@ const Sell = () => {
                                         </div>
                                     </div>
                                 </div>
-                            ) : null}
+                            ) : (
+                                // Manual mode (AI skipped or failed): the seller fills everything in.
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 border border-[#17172A] p-4 md:p-6 bg-[#fcf8ff]">
+                                    <div className="flex flex-col gap-2">
+                                        <label htmlFor="manual-price" className="text-[10px] font-bold uppercase text-[#464555]">LISTING_PRICE (₹) *</label>
+                                        <input id="manual-price" type="number" min="0" value={finalData.price} onChange={(e) => setFinalData({ ...finalData, price: e.target.value })} className="border border-[#17172A] bg-white p-2 md:p-3 text-base md:text-lg font-bold focus:outline-none focus:border-[#250fc2]" placeholder="e.g. 5000" />
+                                    </div>
+                                    <div className="flex flex-col gap-2">
+                                        <label htmlFor="manual-condition" className="text-[10px] font-bold uppercase text-[#464555]">CONDITION *</label>
+                                        <select id="manual-condition" value={finalData.condition} onChange={(e) => setFinalData({ ...finalData, condition: e.target.value })} className="border border-[#17172A] bg-white p-3 text-sm focus:outline-none uppercase">
+                                            <option value="">-- SELECT_CONDITION --</option>
+                                            <option>LIKE_NEW</option>
+                                            <option>GOOD</option>
+                                            <option>FAIR</option>
+                                            <option>POOR</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex flex-col gap-2 md:col-span-2">
+                                        <label htmlFor="manual-description" className="text-[10px] md:text-[11px] font-bold uppercase tracking-widest text-[#464555]">DESCRIPTION *</label>
+                                        <textarea
+                                            id="manual-description"
+                                            className="border border-[#17172A] p-2 md:p-4 text-[11px] md:text-sm bg-white focus:outline-none focus:border-[#250fc2] min-h-[120px] transition-colors"
+                                            value={finalData.description}
+                                            onChange={(e) => setFinalData({ ...finalData, description: e.target.value })}
+                                            placeholder="Describe the item: condition, age, what is included, pickup location..."
+                                        />
+                                    </div>
+                                </div>
+                            )}
 
                             {aiResponse && (
                                 <div className="mt-4">
@@ -459,7 +510,7 @@ const Sell = () => {
 
                             <div className="flex justify-between mt-2 md:mt-4">
                                 <button onClick={() => setStep(2)} className="border border-[#17172A] bg-white text-[#1b1b24] px-4 py-2 md:px-6 md:py-3 font-bold text-[10px] md:text-xs uppercase tracking-widest hover:bg-[#efecf9] transition-colors">BACK</button>
-                                <button onClick={() => setStep(5)} className="border border-[#17172A] bg-[#250fc2] text-white px-4 py-2 md:px-6 md:py-3 font-bold text-[10px] md:text-xs uppercase tracking-widest hover:bg-[#1b1b24] transition-colors shadow-[2px_2px_0_#17172A] hover:-translate-y-1 hover:-translate-x-1 hover:shadow-[3px_3px_0_#17172A]">CONTINUE_TO_PREVIEW</button>
+                                <button onClick={continueToPreview} className="border border-[#17172A] bg-[#250fc2] text-white px-4 py-2 md:px-6 md:py-3 font-bold text-[10px] md:text-xs uppercase tracking-widest hover:bg-[#1b1b24] transition-colors shadow-[2px_2px_0_#17172A] hover:-translate-y-1 hover:-translate-x-1 hover:shadow-[3px_3px_0_#17172A]">CONTINUE_TO_PREVIEW</button>
                             </div>
                         </div>
                     )}

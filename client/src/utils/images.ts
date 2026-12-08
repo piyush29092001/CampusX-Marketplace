@@ -58,6 +58,30 @@ export async function uploadListingImages(images: string[]): Promise<string[]> {
 }
 
 /**
+ * A smaller JPEG copy of a base64 photo (longest side at most `maxSide` px), e.g. to send
+ * to the AI: it only needs to recognise the item, and a 1024 px JPEG is ~100-200 KB
+ * instead of a few MB. Falls back to the original if the browser cannot decode it.
+ */
+export function shrinkImage(dataUrl: string, maxSide = 1024, quality = 0.8): Promise<string> {
+    if (!isBase64(dataUrl)) return Promise.resolve(dataUrl);
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve(dataUrl);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+    });
+}
+
+/**
  * A resized, auto-format (WebP/AVIF) version of one of our Cloudinary photos, for cards
  * and thumbnails: a 400 px card needs a fraction of the bytes of the full photo.
  * Any other image (base64, other sites) is returned unchanged.
