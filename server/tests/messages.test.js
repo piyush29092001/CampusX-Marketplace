@@ -255,3 +255,56 @@ describe('DELETE /api/messages/:messageId', () => {
         expect(res.status).toBe(404);
     });
 });
+
+describe('delivery and read ticks without sockets (polling, as on Vercel)', () => {
+    const updates = (user, convoId, since) =>
+        api().get(`/api/messages/${convoId}/updates`).query({ since }).set(auth(user));
+
+    it('the receiver loading their inbox marks messages "delivered"', async () => {
+        const { seller, buyer, convoId } = await startChat();
+        const sent = await send(buyer, convoId, seller);
+        expect((await Message.findById(sent.body.data._id)).status).toBe('sent');
+
+        const res = await api().get('/api/messages/conversations').set(auth(seller));
+        expect(res.status).toBe(200);
+        expect((await Message.findById(sent.body.data._id)).status).toBe('delivered');
+        // The sender's own inbox never marks their outgoing messages delivered.
+        const other = await send(seller, convoId, buyer);
+        await api().get('/api/messages/conversations').set(auth(seller));
+        expect((await Message.findById(other.body.data._id)).status).toBe('sent');
+    });
+
+    it('updates: returns only what changed since `since`, and marks incoming messages read', async () => {
+        const { seller, buyer, convoId } = await startChat();
+        const first = await updates(seller, convoId, new Date(0).toISOString());
+        expect(first.status).toBe(200);
+        expect(typeof first.body.serverTime).toBe('string');
+        expect(first.body.data.every((m) => m.status === 'read')).toBe(true); // seller is viewing
+
+        // Nothing new: once past the 2 s overlap, older messages are not sent again.
+        await new Promise((r) => setTimeout(r, 2100));
+        const quiet = await updates(seller, convoId, new Date().toISOString());
+        expect(quiet.body.data).toEqual([]);
+
+        const sent = await send(buyer, convoId, seller, { text: 'still there?' });
+        const next = await updates(seller, convoId, quiet.body.serverTime);
+        expect(next.body.data.map((m) => m.text)).toEqual(['still there?']);
+        expect(next.body.data[0].status).toBe('read');
+        expect(next.body.data[0]._id).toBe(sent.body.data._id);
+
+        // The buyer's next check sees their message's new status (the read tick).
+        const forBuyer = await updates(buyer, convoId, quiet.body.serverTime);
+        expect(forBuyer.body.data.find((m) => m._id === sent.body.data._id).status).toBe('read');
+        const convo = await Conversation.findById(convoId);
+        expect(convo.unreadCounts.get(String(seller._id))).toBe(0);
+    });
+
+    it('updates: 400 without a valid since, 403 for non-participants, 404 for unknown chats, 401 without login', async () => {
+        const { seller, convoId } = await startChat();
+        const stranger = await createUser();
+        expect((await api().get(`/api/messages/${convoId}/updates`).set(auth(seller))).status).toBe(400);
+        expect((await updates(stranger, convoId, new Date().toISOString())).status).toBe(403);
+        expect((await updates(seller, new mongoose.Types.ObjectId(), new Date().toISOString())).status).toBe(404);
+        expect((await api().get(`/api/messages/${convoId}/updates?since=${new Date().toISOString()}`)).status).toBe(401);
+    });
+});

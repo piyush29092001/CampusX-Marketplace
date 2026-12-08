@@ -155,6 +155,11 @@ export const getConversations: RequestHandler<
         // With it, older conversations (beyond 50) become reachable.
         const paging = parseOptionalPaging(req.query, INBOX_PAGE_SIZE);
 
+        // The receiver's app has checked in, so everything sent to them is now "delivered"
+        // (the sender's double tick). On Vercel there is no socket to confirm delivery, so
+        // this is where it happens. Uses the { receiver, status } index; usually 0 matches.
+        await Message.updateMany({ receiver: userId, status: 'sent' }, { $set: { status: 'delivered', deliveredAt: new Date() } });
+
         const conversations = await Conversation.find(filter)
             .select('-__v')
             .populate('participants', 'name avatar isVerified')
@@ -226,6 +231,72 @@ export const getMessages: RequestHandler<{ conversationId: string }, DataRespons
     } catch (error) {
         console.error('[getMessages] error:', error);
         return res.status(500).json({ success: false, error: 'Failed to fetch messages' });
+    }
+};
+
+// @desc    What changed in a conversation since `since`: new messages, and messages whose
+//          status changed (delivered/read ticks) or that were deleted. Polled by the open
+//          chat every few seconds, because Socket.IO cannot run on Vercel serverless.
+//          Like opening the chat, it marks messages sent to this user as read.
+// @route   GET /api/messages/:conversationId/updates?since=<ISO date from serverTime>
+// @access  Private
+export const getMessageUpdates: RequestHandler<
+    { conversationId: string },
+    (ApiDataBody<unknown> & { serverTime: string }) | ApiErrorBody,
+    unknown,
+    { since?: string }
+> = async (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const userId = authUserId(req);
+
+        const since = new Date(req.query.since ?? '');
+        if (Number.isNaN(since.getTime())) {
+            return res.status(400).json({ success: false, error: 'since must be a date' });
+        }
+
+        if (!mongoose.isValidObjectId(conversationId)) {
+            return res.status(404).json({ success: false, error: 'Conversation not found' });
+        }
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation) {
+            return res.status(404).json({ success: false, error: 'Conversation not found' });
+        }
+        if (!isParticipant(conversation.participants, userId)) {
+            return res.status(403).json({ success: false, error: 'Unauthorized to view this conversation' });
+        }
+
+        // Mark incoming messages read first, so their new status is in this same answer.
+        const read = await Message.updateMany(
+            { conversation: conversationId, receiver: userId, status: { $ne: 'read' } },
+            { $set: { status: 'read', readAt: new Date() } }
+        );
+        if (read.modifiedCount > 0 || (conversation.unreadCounts.get(userId) ?? 0) > 0) {
+            conversation.unreadCounts.set(userId, 0);
+            await conversation.save();
+        }
+
+        // 2 s of overlap: serverless instances' clocks can differ slightly. The client merges
+        // by _id, so a message seen twice is harmless; a message missed would not be.
+        // Taken after our own writes and before the read: anything that changes while we
+        // read is picked up next time.
+        const serverTime = new Date();
+        const filter: mongoose.QueryFilter<IMessage> = {
+            conversation: conversationId,
+            updatedAt: { $gt: new Date(since.getTime() - 2000) },
+        };
+        const userClearedAt = conversation.clearedAt.get(userId);
+        if (userClearedAt) filter.createdAt = { $gt: userClearedAt };
+
+        const messages = await Message.find(filter)
+            .populate('replyTo', 'sender text imageUrl type deletedForEveryone')
+            .sort({ createdAt: 1 })
+            .limit(200);
+
+        return res.status(200).json({ success: true, data: messages, serverTime: serverTime.toISOString() });
+    } catch (error) {
+        console.error('[getMessageUpdates] error:', error);
+        return res.status(500).json({ success: false, error: 'Failed to fetch message updates' });
     }
 };
 

@@ -156,7 +156,12 @@ export interface Message {
     productId: Id | null;
     productName: string | null;
     createdAt: IsoDate | Date;
+    /** Changes when the status changes or the message is deleted (used by polling). */
+    updatedAt?: IsoDate;
 }
+
+/** GET /api/messages/:conversationId/updates?since=: messages new or changed since `since`. */
+export type MessageUpdatesResponse = { success: true; data: Message[]; serverTime: IsoDate } | ApiError;
 
 export type SendMessageResponse = { success: true; data: Message; conversation: Conversation } | ApiError;
 

@@ -4,6 +4,7 @@ import {
     sendMessage,
     getConversations,
     getMessages,
+    getMessageUpdates,
     deleteConversation,
     deleteMessage,
 } from '../controllers/messageController';
@@ -21,6 +22,7 @@ router.use(protect);
 router.post('/start', rateLimit(RULES.conversationUser, 'user'), validateBody(startConversationBody), startConversation);
 router.post('/send', rateLimit(RULES.messageUser, 'user'), validateBody(sendMessageBody), sendMessage);
 router.get('/conversations', getConversations);
+router.get('/:conversationId/updates', getMessageUpdates);
 router.get('/:conversationId', getMessages);
 router.delete('/conversations/:conversationId', deleteConversation);
 router.delete('/:messageId', deleteMessage);

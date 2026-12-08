@@ -2,13 +2,14 @@ import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, Send, FileImage, ShieldCheck, Smile, X, ArrowDown, Trash2, Reply } from 'lucide-react';
 import { getSocket } from '../services/socket';
+import { usePolling } from '../hooks/usePolling';
 import type { EmojiClickData, Theme } from 'emoji-picker-react';
 
 // The emoji picker is ~260 KB: download it only when someone opens it, not with the chat page.
 // (Type-only imports above add nothing to the bundle; the theme is passed as its string value.)
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
 const DARK_THEME = 'dark' as Theme;
-import type { ApiData, ChatUser, Conversation, Id, Message, MessageStatus, ReplyPreview, SendMessageResponse } from '../types/api';
+import type { ApiData, ChatUser, Conversation, Id, Message, MessageStatus, MessageUpdatesResponse, ReplyPreview, SendMessageResponse } from '../types/api';
 import { decodeToken } from '../utils/token';
 
 /**
@@ -37,6 +38,10 @@ const replyOf = (replyTo: ChatMessage['replyTo'], loaded: ChatMessage[]): Partia
     if (typeof replyTo === 'object') return replyTo;
     return loaded.find((m) => m._id === replyTo) ?? {};
 };
+
+/** How often the open chat checks for new messages and tick changes, and the inbox refreshes. */
+const CHAT_POLL_MS = 4_000;
+const INBOX_POLL_MS = 8_000;
 
 /** Newest conversation first. */
 const byLatest = (a: Conversation, b: Conversation) =>
@@ -81,12 +86,19 @@ const Messages = () => {
     const typingTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const activeChatRef = useRef(activeChat);
+    const messagesRef = useRef(messages);
+    /** serverTime of the last check of the open chat (null until its history is loaded). */
+    const sinceRef = useRef<string | null>(null);
     const isAtBottomRef = useRef(true);
     const messageRefs = useRef<Record<Id, HTMLDivElement | null>>({});
 
     useEffect(() => {
         activeChatRef.current = activeChat;
     }, [activeChat]);
+
+    useEffect(() => {
+        messagesRef.current = messages;
+    }, [messages]);
 
     // Handle Emoji Picker Outside Click
     useEffect(() => {
@@ -285,13 +297,20 @@ const Messages = () => {
         if (!activeChatId || !token) return;
 
         const fetchHistory = async () => {
+            sinceRef.current = null; // stop polling the previous chat
             setMessages([]); // Immediately clear old messages when switching chats
             const res = await fetch(`${import.meta.env.VITE_API_URL}/api/messages/${activeChatId}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             const data: ApiData<Message[]> = await res.json();
             if (data.success) {
+                if (activeChatRef.current?._id !== activeChatId) return; // switched chats meanwhile
                 setMessages(data.data);
+                // Start polling from the newest change we have (server clock, like the poll).
+                sinceRef.current = data.data.reduce(
+                    (latest, m) => (m.updatedAt && m.updatedAt > latest ? m.updatedAt : latest),
+                    new Date(0).toISOString()
+                );
 
                 const socket = getSocket();
                 if (socket) {
@@ -309,6 +328,67 @@ const Messages = () => {
         fetchHistory();
         setReplyingTo(null);
     }, [activeChatId, token]);
+
+    // Open chat: new messages, ticks and deletions arrive by polling (no sockets on Vercel).
+    usePolling(async () => {
+        const chatId = activeChatRef.current?._id;
+        const since = sinceRef.current;
+        if (!chatId || !since || !token) return;
+        const res = await fetch(
+            `${import.meta.env.VITE_API_URL}/api/messages/${chatId}/updates?since=${encodeURIComponent(since)}`,
+            { headers: { 'Authorization': `Bearer ${token}` } }
+        );
+        const data: MessageUpdatesResponse = await res.json();
+        // Ignore the answer if the user switched chats while it was on its way.
+        if (!data.success || activeChatRef.current?._id !== chatId || sinceRef.current !== since) return;
+        sinceRef.current = data.serverTime;
+        if (data.data.length === 0) return;
+
+        const known = new Set(messagesRef.current.map((m) => m._id));
+        const incoming = data.data.filter((m) => !known.has(m._id) && m.sender !== myId).length;
+
+        setMessages((prev) => {
+            let next = prev;
+            for (const msg of data.data) {
+                const i = next.findIndex((m) => m._id === msg._id);
+                if (i >= 0) {
+                    // Status/deletion update. Keep an already populated reply preview.
+                    const keepReply = typeof next[i].replyTo === 'object' && typeof msg.replyTo !== 'object';
+                    next = next.map((m, k) => (k === i ? { ...m, ...msg, replyTo: keepReply ? m.replyTo : msg.replyTo } : m));
+                    continue;
+                }
+                // My own message can arrive here before its send request answered:
+                // replace the optimistic copy instead of showing it twice.
+                const optimistic = msg.sender === myId
+                    ? next.findIndex((m) => m.optimistic && m.status === 'sending' && m.text === msg.text && m.type === msg.type)
+                    : -1;
+                next = optimistic >= 0 ? next.map((m, k) => (k === optimistic ? msg : m)) : [...next, msg];
+            }
+            return next;
+        });
+
+        if (incoming > 0) {
+            setTimeout(() => {
+                if (isAtBottomRef.current) scrollToBottom();
+                else setNewMessagesCount((prev) => prev + incoming);
+            }, 50);
+        }
+    }, CHAT_POLL_MS, Boolean(activeChatId));
+
+    // Inbox list: last message, order and unread badges.
+    usePolling(async () => {
+        if (!token) return;
+        const res = await fetch(import.meta.env.VITE_API_URL + '/api/messages/conversations', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data: ApiData<Conversation[]> = await res.json();
+        if (!data.success) return;
+        const openId = activeChatRef.current?._id;
+        setConversations(data.data.map((c) =>
+            // The open chat is being read right now: never show it as unread.
+            c._id === openId ? { ...c, unreadCounts: { ...c.unreadCounts, [myId]: 0 } } : c
+        ));
+    }, INBOX_POLL_MS);
 
     const handleInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         setText(e.target.value);
@@ -384,7 +464,10 @@ const Messages = () => {
 
             if (data.success) {
                 // Swap the Fake Optimistic string with Real Document
-                setMessages(prev => prev.map(m => m._id === optimisticMsgId ? data.data : m));
+                // A poll may already have added the real message: then just drop the optimistic copy.
+                setMessages(prev => prev.some(m => m._id === data.data._id)
+                    ? prev.filter(m => m._id !== optimisticMsgId)
+                    : prev.map(m => m._id === optimisticMsgId ? data.data : m));
 
                 // Keep the Realtime Conversation Banner array perfectly updated natively
                 const updated = data.conversation;
@@ -469,6 +552,11 @@ const Messages = () => {
         if (msg.status === 'delivered') return '✓✓';
         return '✓';
     };
+
+    /** Read ticks are green, so "delivered" and "read" can be told apart. */
+    const isRead = (msg: ChatMessage) => !msg.optimistic && (msg.status === 'read' || Boolean(msg.read));
+    const statusTitle = (msg: ChatMessage) =>
+        isRead(msg) ? 'Read' : msg.status === 'delivered' ? 'Delivered' : msg.status === 'sent' ? 'Sent' : undefined;
 
     return (
         <>
@@ -649,7 +737,7 @@ const Messages = () => {
                                                             )}
                                                             <div className="flex justify-between items-center mt-3 text-[11px] text-[#c5c3ff] font-bold">
                                                                 <span>{msg.optimistic ? 'SENDING...' : new Date(msg.createdAt).toLocaleTimeString([], { timeStyle: 'short' })}</span>
-                                                                <span className="ml-4 tabular-nums w-4 whitespace-nowrap">{renderStatus(msg)}</span>
+                                                                <span title={statusTitle(msg)} className={`ml-4 tabular-nums w-4 whitespace-nowrap ${isRead(msg) ? 'text-[#7CFFB2]' : ''}`}>{renderStatus(msg)}</span>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -920,7 +1008,7 @@ const Messages = () => {
                                                 </>
                                             )}
                                             <div className="flex justify-end mt-1">
-                                                <span className="text-[10px] font-bold text-white opacity-90">{renderStatus(msg)}</span>
+                                                <span title={statusTitle(msg)} className={`text-[10px] font-bold opacity-90 ${isRead(msg) ? 'text-[#7CFFB2]' : 'text-white'}`}>{renderStatus(msg)}</span>
                                             </div>
                                         </div>
                                     </div>

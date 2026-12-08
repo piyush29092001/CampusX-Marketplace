@@ -13,7 +13,10 @@ export function getSocket(token: string): AppSocket;
 export function getSocket(token?: string | null): AppSocket | null;
 export function getSocket(token?: string | null): AppSocket | null {
     if (!socket && token) {
-        socket = io(import.meta.env.VITE_API_URL, { auth: { token } });
+        // Sockets work with a long-running server (local, Docker) and make chat instant there.
+        // On Vercel they cannot connect, so give up after a few tries instead of retrying
+        // forever; the pages poll the API either way (see hooks/usePolling).
+        socket = io(import.meta.env.VITE_API_URL, { auth: { token }, reconnectionAttempts: 3 });
     }
     return socket;
 }

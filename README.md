@@ -67,7 +67,11 @@ flowchart LR
   Socket.IO (local development, Docker).
 - **Real time:** typing, delivery and read receipts travel over Socket.IO when the API runs as a
   long-lived server. Sending a message always goes through the REST API, so chat keeps working on
-  serverless hosting, where WebSockets are not available.
+  serverless hosting, where WebSockets are not available. There (Vercel) the client polls instead:
+  the open chat asks `GET /api/messages/:id/updates?since=` every 4 s for new messages and tick
+  changes, and every logged-in tab checks the inbox every 10 s (unread badge, "new message" toast).
+  Loading the inbox marks the user's incoming messages *delivered*; viewing a chat marks them *read*.
+  Polling pauses while the tab is hidden.
 
 ## Engineering decisions
 
@@ -223,4 +227,5 @@ More backend detail: [server/README.md](server/README.md).
 ## Roadmap
 
 - Move chat photo attachments to Cloudinary too (they are still stored as base64).
-- Run Socket.IO on a long-lived host so real-time features also work in production.
+- Run Socket.IO on a long-lived host (or a hosted realtime service) for instant updates and typing
+  indicators in production; production uses polling today.

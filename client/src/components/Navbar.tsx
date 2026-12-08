@@ -1,9 +1,33 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { getSocket } from '../services/socket';
 import useStore from '../store/useStore';
 import { decodeToken } from '../utils/token';
+import { usePolling } from '../hooks/usePolling';
 import type { ApiData, Conversation } from '../types/api';
+
+/** How often a logged-in tab checks for new messages (badge, toast, delivered ticks). */
+const UNREAD_POLL_MS = 10_000;
+
+const showNewMessageToast = () => {
+    import('react-hot-toast').then(({ default: toast }) => {
+        toast.success('New message received!', {
+            style: {
+                border: '1px solid #17172A',
+                padding: '16px',
+                color: '#1b1b24',
+                background: '#fff',
+                borderRadius: '0px',
+                boxShadow: '4px 4px 0 #17172A',
+                fontFamily: 'monospace'
+            },
+            iconTheme: {
+                primary: '#250fc2',
+                secondary: '#fff',
+            },
+        });
+    });
+};
 
 const Navbar = () => {
     const navigate = useNavigate();
@@ -11,6 +35,31 @@ const Navbar = () => {
     const { globalUnread, setGlobalUnread } = useStore();
 
     const showAuthNav = location.pathname !== '/login';
+
+    // Unread total from the last check; null until the first check (no toast on page load).
+    const lastUnread = useRef<number | null>(null);
+
+    // Polling replaces the socket events on Vercel. Loading the inbox also tells the server
+    // this user's app is online, which marks their incoming messages "delivered".
+    usePolling(async () => {
+        const token = localStorage.getItem('lumina_token');
+        if (!token) return;
+        let myId: string;
+        try {
+            myId = decodeToken(token).id;
+        } catch { return; }
+        const res = await fetch(import.meta.env.VITE_API_URL + '/api/messages/conversations', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const json = (await res.json()) as ApiData<Conversation[]>;
+        if (!json.success) return;
+        const total = json.data.reduce((sum, c) => sum + (c.unreadCounts?.[myId] || 0), 0);
+        if (lastUnread.current !== null && total > lastUnread.current && window.location.pathname !== '/messages') {
+            showNewMessageToast();
+        }
+        lastUnread.current = total;
+        setGlobalUnread(total);
+    }, UNREAD_POLL_MS);
 
     useEffect(() => {
         const token = localStorage.getItem('lumina_token');
@@ -32,6 +81,7 @@ const Navbar = () => {
                     json.data.forEach((c) => {
                         total += (c.unreadCounts?.[myId] || 0);
                     });
+                    lastUnread.current = total; // the socket already toasted: no second toast from polling
                     setGlobalUnread(total);
                 }
             } catch (e) { console.error("Unread load failure", e); }
@@ -48,25 +98,7 @@ const Navbar = () => {
         };
 
         const handleNewMessageToast = () => {
-            if (window.location.pathname !== '/messages') {
-                import('react-hot-toast').then(({ default: toast }) => {
-                    toast.success('New message received!', {
-                        style: {
-                            border: '1px solid #17172A',
-                            padding: '16px',
-                            color: '#1b1b24',
-                            background: '#fff',
-                            borderRadius: '0px',
-                            boxShadow: '4px 4px 0 #17172A',
-                            fontFamily: 'monospace'
-                        },
-                        iconTheme: {
-                            primary: '#250fc2',
-                            secondary: '#fff',
-                        },
-                    });
-                });
-            }
+            if (window.location.pathname !== '/messages') showNewMessageToast();
         };
 
         socket.on('conversation_updated', handleConvoUpdate);
