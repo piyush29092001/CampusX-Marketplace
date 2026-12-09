@@ -441,14 +441,14 @@ export const sendMessage: RequestHandler<
                         // The HTML version escapes user text; the plain-text version needs no escaping.
                         sendEmail({
                             email: receiverUser.email,
-                            subject: `New message received on CampusX`,
+                            subject: `New message received on CollegeMart`,
                             html: `
-                            <h2>You have a new unread message on CampusX!</h2>
-                            <p><strong>From:</strong> A user on CampusX</p>
+                            <h2>You have a new unread message on CollegeMart!</h2>
+                            <p><strong>From:</strong> A user on CollegeMart</p>
                             <p><strong>Message:</strong> ${escapeHtml(preview)}</p>
                             <p><a href="https://campus-x-marketplace-asrh.vercel.app/messages">Log in to your account</a> to reply to this message!</p>
                         `,
-                            text: `You have a new unread message on CampusX!\n\nMessage: ${preview}\n\nLog in to reply.`,
+                            text: `You have a new unread message on CollegeMart!\n\nMessage: ${preview}\n\nLog in to reply.`,
                         }).catch((e: unknown) => console.error('Offline Email Delivery Error in sendMessage:', e));
                     }
                 }

@@ -113,7 +113,7 @@ function App() {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center">
         <div className="text-center">
-          <h1 className="font-headline-lg text-headline-lg text-on-background tracking-tighter animate-pulse">CampusX</h1>
+          <h1 className="font-headline-lg text-headline-lg text-on-background tracking-tighter animate-pulse">CollegeMart</h1>
           <p className="font-metadata text-metadata text-on-surface-variant mt-2 uppercase tracking-widest">RESTORING SESSION...</p>
         </div>
       </div>

@@ -108,7 +108,7 @@ const Login = () => {
                 <main className="w-full max-w-container-max mx-auto bg-surface border-technical flex flex-col md:flex-row min-h-[600px] shadow-hard">
                     <section className="w-full md:w-1/2 border-b-technical md:border-b-0 md:border-r-technical relative overflow-hidden bg-on-background flex flex-col justify-between">
                         <div className="absolute inset-0 z-0 opacity-40 bg-center bg-cover" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1517048676732-d65bc937f952?q=80&w=2000')" }}></div>
-                        <div className="relative z-10 p-8"><h1 className="font-headline-lg text-headline-lg text-primary-fixed tracking-tighter">CampusX</h1></div>
+                        <div className="relative z-10 p-8"><h1 className="font-headline-lg text-headline-lg text-primary-fixed tracking-tighter">CollegeMart</h1></div>
                         <div className="relative z-10 p-8 mt-auto bg-on-background/90 backdrop-blur-sm border-t border-outline">
                             <div className="flex items-center gap-2 mb-2">
                                 <span className="material-symbols-outlined text-primary-fixed" style={{ fontVariationSettings: "'FILL' 1" }}>terminal</span>
@@ -123,7 +123,7 @@ const Login = () => {
                     <section className="w-full md:w-1/2 bg-surface flex flex-col p-8 md:p-16 relative">
                         <div className="absolute top-0 right-0 p-4"><span className="font-metadata text-metadata text-on-surface-variant">[ v.2.4.1_stable ]</span></div>
                         <div className="mt-8 mb-12">
-                            <h2 className="font-headline-md text-headline-md text-on-background mb-4">&gt; CampusX Access</h2>
+                            <h2 className="font-headline-md text-headline-md text-on-background mb-4">&gt; CollegeMart Access</h2>
                             <p className="font-metadata text-metadata text-on-surface-variant uppercase">AUTHENTICATE YOUR CAMPUS ACCOUNT</p>
                             <div className="h-px w-16 bg-primary mt-6"></div>
                         </div>
@@ -177,7 +177,7 @@ const Login = () => {
                         <div className="flex flex-col gap-2 border-b border-[#17172A] pb-4">
                             <h1 className="font-headline-lg text-[32px] font-bold tracking-tighter flex items-center gap-2 m-0 p-0 leading-none">
                                 <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>terminal</span>
-                                CampusX
+                                CollegeMart
                             </h1>
                             <p className="font-metadata text-[11px] text-[#464555] uppercase m-0 p-0">Access restricted to authorized personnel.</p>
                         </div>

@@ -845,7 +845,7 @@ const Messages = () => {
                 {/* Top Navigation (Mobile Version) */}
                 <header className="shrink-0 bg-[#fcf8ff] flex justify-between items-center w-full px-4 h-16 border-b border-[#17172A] z-[60]">
                     <div className="text-[18px] tracking-tighter uppercase font-bold text-[#1b1b24] flex items-center gap-2">
-                        <span className="text-[#250fc2]">&gt;</span> CampusX
+                        <span className="text-[#250fc2]">&gt;</span> CollegeMart
                     </div>
                     <div className="flex items-center gap-4">
                         <button className="text-[#1b1b24] hover:text-[#250fc2] transition-colors" onClick={() => navigate('/search')}>

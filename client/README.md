@@ -1,4 +1,4 @@
-# CampusX Client
+# CollegeMart Client
 
 React 19 + TypeScript single-page app, built with Vite and styled with Tailwind CSS.
 See the [main README](../README.md) for the full project.
