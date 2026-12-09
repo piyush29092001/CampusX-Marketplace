@@ -104,7 +104,8 @@ describe('a new listing emails matching alerts', () => {
         expect(mail.subject).toContain('Casio FX-991EX Calculator');
         expect(mail.html).toContain(`/product/${res.body.data._id}`);
         expect(mail.html).toContain('/alerts');
-        expect(mail.subject).toMatch(/^Hurry: /);
+        expect(mail.subject).toMatch(/just listed on CollegeMart$/);
+        expect(mail.subject).not.toMatch(/hurry/i);
         expect(mail.html).toContain('CollegeMart');
         expect(mail.html).toContain('https://example.com/a.jpg'); // the listing's photo
         expect(mail.unsubscribeUrl).toMatch(/\/alerts$/);
