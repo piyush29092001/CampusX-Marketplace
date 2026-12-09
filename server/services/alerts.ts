@@ -65,7 +65,7 @@ export const alertEmail = (p: ListingForAlerts) => {
         html: `
 <div style="background:#f4f2ff;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1b1b24">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:2px solid #1b1b24;border-radius:12px;overflow:hidden">
-    <div style="background:#250fc2;color:#ffffff;padding:16px 24px;font-size:20px;font-weight:bold;letter-spacing:0.5px">CollegeMart</div>
+    <div style="background:#250fc2;color:#ffffff;padding:14px 24px;font-size:20px;font-weight:bold;letter-spacing:0.5px"><img src="${frontendUrl()}/logo-icon-192.png" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px;border:0"/><span style="vertical-align:middle">CollegeMart</span></div>
     <div style="padding:24px">
       <div style="display:inline-block;background:#ff5a36;color:#ffffff;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:1px">Just listed &middot; matches your alert</div>
       <h1 style="font-size:24px;line-height:1.3;margin:16px 0 8px">Hurry, this one won't last long</h1>

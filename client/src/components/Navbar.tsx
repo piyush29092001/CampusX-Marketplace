@@ -114,7 +114,7 @@ const Navbar = () => {
         <header className="bg-surface border-b border-on-background fixed top-0 left-0 right-0 w-full z-[60] md:sticky md:top-0">
             <div className="flex justify-between items-center w-full px-margin-mobile md:px-margin-desktop h-[64px] max-w-container-max mx-auto">
                 <div className="flex items-center gap-4 md:gap-6">
-                    <Link className="font-headline-lg text-[20px] md:text-headline-lg text-on-background tracking-tighter hover:text-primary transition-colors duration-100" to="/">CollegeMart</Link>
+                    <Link className="flex items-center gap-2 font-headline-lg text-[20px] md:text-headline-lg text-on-background tracking-tighter hover:text-primary transition-colors duration-100" to="/" aria-label="CollegeMart home"><img src="/logo-icon-192.png" alt="" width={32} height={32} className="w-8 h-8" /><span>College<span className="text-primary">Mart</span></span></Link>
                     <div className="hidden md:flex items-center gap-4">
                         <div className="relative flex items-center border-technical bg-surface-container-lowest h-8 px-2 w-[200px] focus-within:border-primary group">
                             <span className="font-metadata text-metadata text-outline mr-2">&gt;</span>
