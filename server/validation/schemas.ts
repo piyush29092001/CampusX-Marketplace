@@ -102,6 +102,27 @@ export const analyzeListingBody = z.looseObject({
     productImages: stringList.optional(),
 });
 
+// ---------- wanted alerts ----------
+/** A price bound: a non-negative number, or empty/null for "no limit". */
+const priceBound = z.preprocess(
+    (v) => (v === '' || v === undefined ? null : typeof v === 'string' ? Number(v) : v),
+    z.number().min(0).max(10_000_000).nullable()
+);
+export const createAlertBody = z
+    .object({
+        keyword: z.string().trim().max(60).optional().default(''),
+        category: z.string().optional().default(''),
+        minPrice: priceBound.optional().default(null),
+        maxPrice: priceBound.optional().default(null),
+    })
+    .refine((a) => a.keyword !== '' || a.category !== '', { message: 'Add a keyword or a category' })
+    .refine((a) => a.minPrice == null || a.maxPrice == null || a.minPrice <= a.maxPrice, {
+        message: 'Minimum price must not be above the maximum',
+    });
+export const updateAlertBody = z.object({ active: z.boolean() });
+
+export type CreateAlertBody = z.infer<typeof createAlertBody>;
+export type UpdateAlertBody = z.infer<typeof updateAlertBody>;
 export type RegisterBody = z.infer<typeof registerBody>;
 export type LoginBody = z.infer<typeof loginBody>;
 export type VerifyEmailBody = z.infer<typeof verifyEmailBody>;

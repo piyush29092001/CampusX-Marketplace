@@ -18,6 +18,7 @@ const Sell = lazy(() => import('./pages/Sell'));
 const EditListing = lazy(() => import('./pages/EditListing'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Messages = lazy(() => import('./pages/Messages'));
+const Alerts = lazy(() => import('./pages/Alerts'));
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const Verify = lazy(() => import('./pages/Verify'));
@@ -134,6 +135,7 @@ function App() {
             <Route path="/edit/:id" element={<RequireAuth><EditListing /></RequireAuth>} />
             <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
             <Route path="/messages" element={<RequireAuth><Messages /></RequireAuth>} />
+            <Route path="/alerts" element={<RequireAuth><Alerts /></RequireAuth>} />
             {/* Visitors only: a logged-in user has nothing to do here. */}
             <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
             <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />

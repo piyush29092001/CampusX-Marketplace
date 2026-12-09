@@ -7,6 +7,7 @@ import productRoutes from './routes/productRoutes';
 import dashboardRoutes from './routes/dashboardRoutes';
 import messageRoutes from './routes/messageRoutes';
 import aiRoutes from './routes/aiRoutes';
+import alertRoutes from './routes/alertRoutes';
 import uploadRoutes from './routes/uploadRoutes';
 
 const app = express();
@@ -58,6 +59,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/uploads', uploadRoutes);
+app.use('/api/alerts', alertRoutes);
 
 /**
  * Last-resort error handler (controllers catch their own errors; this mostly sees

@@ -16,6 +16,7 @@ const REASONS: Record<string, string> = {
     '/sell': 'Log in or sign up to sell a product.',
     '/messages': 'Log in to see your messages.',
     '/profile': 'Log in to see your dashboard.',
+    '/alerts': 'Log in to get alerts for products you want.',
 };
 
 /** Only logged-in users. Others go to /login, then come back here. */

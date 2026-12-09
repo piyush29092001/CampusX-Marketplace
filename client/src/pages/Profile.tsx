@@ -100,6 +100,9 @@ const Profile = () => {
                     <Link className="text-on-surface-variant font-label-caps px-4 py-3 flex items-center gap-3 hover:bg-surface-container-highest transition-colors" to="/messages">
                         <span className="material-symbols-outlined">forum</span> MESSAGES
                     </Link>
+                    <Link className="text-on-surface-variant font-label-caps px-4 py-3 flex items-center gap-3 hover:bg-surface-container-highest transition-colors" to="/alerts">
+                        <span className="material-symbols-outlined">notifications_active</span> WANTED_ALERTS
+                    </Link>
                 </nav>
                 <div className="mt-auto border-t border-outline-variant pt-4 flex flex-col">
                     <button onClick={async () => { await logout(); navigate('/login'); }} className="text-on-surface-variant font-label-caps w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-surface-container-highest transition-colors">

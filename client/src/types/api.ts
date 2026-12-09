@@ -191,3 +191,16 @@ export type AnalyzeListingResponse =
     | AnalyzedListing
     | { validProduct: false; message: string }
     | { success: false; aiUnavailable?: true; message: string };
+
+// ---------- wanted alerts ----------
+/** "Email me when someone lists <keyword> in <category> between min and max." Empty = any. */
+export interface WantedAlert {
+    _id: Id;
+    keyword: string;
+    category: string;
+    minPrice: number | null;
+    maxPrice: number | null;
+    active: boolean;
+    lastNotifiedAt: string | null;
+    createdAt: string;
+}
