@@ -135,6 +135,18 @@ const Search = () => {
                     <h1 className="font-headline-lg text-[24px] md:text-headline-lg text-on-background blinking-cursor tracking-tighter uppercase md:normal-case">&gt; MARKET_QUERY</h1>
                     <p className="font-metadata text-[10px] md:text-metadata text-on-surface-variant uppercase mt-1 md:mt-2">INDEXING {products.length} ITEMS // IIT BHU</p>
                 </div>
+                {/* Wanted alert from this search: emailed when a matching product is listed later. */}
+                <button
+                    onClick={() => {
+                        const p = new URLSearchParams();
+                        if (keyword) p.set('keyword', keyword);
+                        if (activeCategory !== 'ALL') p.set('category', activeCategory);
+                        navigate(`/alerts?${p.toString()}`);
+                    }}
+                    className="flex items-center gap-2 bg-surface-container-lowest border-technical shadow-hard px-3 py-2 font-label-caps text-label-caps hover:bg-surface-variant transition-colors"
+                >
+                    <span className="material-symbols-outlined text-[16px]">notifications_active</span> NOTIFY_ME
+                </button>
                 <div className="hidden md:flex items-center gap-4 bg-surface-container-lowest border-technical p-1 px-3 shadow-hard">
                     <span className="material-symbols-outlined text-[16px] text-primary">location_on</span>
                     <span className="font-label-caps text-label-caps text-on-background">LOCATION: IIT BHU</span>

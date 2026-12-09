@@ -1,4 +1,5 @@
 import mongoose, { type SortOrder } from 'mongoose';
+import { notifyInBackground } from '../services/alerts';
 import type { RequestHandler } from 'express';
 import Product, { type IProduct, type ProductCategory, type ProductCondition } from '../models/Product';
 import Message from '../models/Message';
@@ -162,6 +163,9 @@ export const createProduct: RequestHandler<unknown, DataResponse, CreateProductB
             // Always the seller's own college: a listing cannot claim another campus.
             college: user.college || 'Not Specified',
         });
+
+        // Wanted alerts: email matching users after the response (never delays or fails this request).
+        void notifyInBackground(product);
 
         return res.status(201).json({ success: true, data: product });
     } catch (error) {
