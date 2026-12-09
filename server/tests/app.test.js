@@ -48,6 +48,6 @@ describe('Vercel entry (api/index.ts)', () => {
         connectDB.mockResolvedValueOnce(undefined);
         const res = await request(handler).get('/');
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ success: true, service: 'CampusX API' });
+        expect(res.body).toEqual({ success: true, service: 'CollegeMart API' });
     });
 });

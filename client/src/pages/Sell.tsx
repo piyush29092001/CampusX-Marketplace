@@ -233,7 +233,7 @@ const Sell = () => {
             <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-12 py-6 md:py-12 flex flex-col gap-4 md:gap-6 relative z-10 w-full mb-12">
                 <header className="flex flex-col gap-1 md:gap-2 border-b border-[#17172A] pb-4 md:pb-6 mb-2 md:mb-4">
                     <h1 className="text-[20px] md:text-3xl font-bold uppercase tracking-tight text-[#1b1b24]">&gt; CREATE_NEW_LISTING<span className="animate-pulse text-[#250fc2]">_</span></h1>
-                    <p className="text-[10px] md:text-[11px] text-[#777587] uppercase tracking-widest font-bold">CampusX AI LISTING ASSISTANT</p>
+                    <p className="text-[10px] md:text-[11px] text-[#777587] uppercase tracking-widest font-bold">CollegeMart AI LISTING ASSISTANT</p>
                 </header>
 
                 <div className="flex gap-2 md:gap-4 text-[10px] md:text-xs font-bold uppercase tracking-widest overflow-x-auto pb-2 whitespace-nowrap scrollbar-hide">
@@ -319,7 +319,7 @@ const Sell = () => {
                         <div className="flex flex-col items-center justify-center py-20 gap-6 animate-pulse">
                             <Loader2 className="w-12 h-12 text-[#250fc2] animate-spin" strokeWidth={1.5} />
                             <div className="text-center flex flex-col gap-2">
-                                <h2 className="text-lg font-bold uppercase tracking-tight text-[#1b1b24]">CampusX AI Assistant</h2>
+                                <h2 className="text-lg font-bold uppercase tracking-tight text-[#1b1b24]">CollegeMart AI Assistant</h2>
                                 <p className="text-xs uppercase tracking-widest font-bold text-[#464555]">{loadingMessage}</p>
                             </div>
                         </div>

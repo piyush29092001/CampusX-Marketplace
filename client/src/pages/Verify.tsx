@@ -165,7 +165,7 @@ const Verify = () => {
         <div className="min-h-screen flex items-center justify-center p-4 md:p-8 bg-surface-container-low dotted-grid">
             <main className="w-full max-w-md mx-auto bg-surface border-technical flex flex-col min-h-[400px] shadow-hard">
                 <section className="w-full bg-on-background p-6">
-                    <h1 className="font-headline-sm text-headline-sm text-primary-fixed tracking-tighter">CampusX Verify</h1>
+                    <h1 className="font-headline-sm text-headline-sm text-primary-fixed tracking-tighter">CollegeMart Verify</h1>
                 </section>
                 <section className="w-full flex-1 bg-surface flex flex-col p-8 relative">
                     <div className="mb-8">

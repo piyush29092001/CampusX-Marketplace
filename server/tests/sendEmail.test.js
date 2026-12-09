@@ -40,7 +40,7 @@ it('uses Gmail when both Gmail settings are set (spaces in the app password are 
         expect.objectContaining({ auth: { user: 'campusx.mailer@gmail.com', pass: 'abcdefghijklmnop' } })
     );
     const mail = mockSendMail.mock.calls[0][0];
-    expect(mail).toMatchObject({ from: 'CampusX <campusx.mailer@gmail.com>', to: 'student@college.ac.in' });
+    expect(mail).toMatchObject({ from: 'CollegeMart <campusx.mailer@gmail.com>', to: 'student@college.ac.in' });
     expect(mail.text).toContain('123456');
     expect(mockResendSend).not.toHaveBeenCalled();
     console.log.mockRestore();

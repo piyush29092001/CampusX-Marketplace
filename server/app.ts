@@ -49,7 +49,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Basic route
 app.get('/', (req, res) => {
-    res.json({ success: true, service: 'CampusX API' });
+    res.json({ success: true, service: 'CollegeMart API' });
 });
 
 // Mount routers

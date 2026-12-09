@@ -7,7 +7,7 @@ import { isCloudinaryEnabled, signUpload } from '../services/cloudinary';
 const router = Router();
 
 // POST /api/uploads/signature
-// Login required: only CampusX users may upload to our Cloudinary account.
+// Login required: only CollegeMart users may upload to our Cloudinary account.
 // { enabled: false } when Cloudinary is not configured: the client then keeps photos
 // as base64, exactly as before (local development, tests).
 router.post('/signature', protect, rateLimit(RULES.uploadUser, 'user'), (_req, res) => {

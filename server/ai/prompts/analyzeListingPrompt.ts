@@ -2,7 +2,7 @@ import type { ListingInput } from '../types';
 
 export const getAnalyzeListingPrompt = (productData: ListingInput, hasImages: boolean): string => {
   return `
-You are an expert AI marketplace listing assistant for LUMINA_ College Marketplace.
+You are an expert AI marketplace listing assistant for CollegeMart, a college marketplace.
 The marketplace is strictly for college/student-related products.
 
 Your job is to analyze the provided product information (and uploaded images if applicable) and return ONLY a structured JSON response.

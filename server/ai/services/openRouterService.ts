@@ -32,7 +32,7 @@ const askModel = async (model: string, content: ContentPart[]): Promise<unknown>
         headers: {
             Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
             'HTTP-Referer': env.FRONTEND_URL || 'http://localhost:5173',
-            'X-Title': 'CampusX Marketplace',
+            'X-Title': 'CollegeMart Marketplace',
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.2 }),

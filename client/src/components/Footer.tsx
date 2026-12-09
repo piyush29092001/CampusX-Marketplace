@@ -5,7 +5,7 @@ const Footer = () => (
     <footer className="bg-on-background border-t-technical mt-auto w-full z-10 relative">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter px-margin-mobile md:px-margin-desktop py-12 w-full max-w-container-max mx-auto text-surface">
             <div className="md:col-span-4 flex flex-col gap-4">
-                <Link className="font-headline-md text-headline-md underline hover:text-primary-fixed-dim transition-colors" to="/">CampusX</Link>
+                <Link className="font-headline-md text-headline-md underline hover:text-primary-fixed-dim transition-colors" to="/">CollegeMart</Link>
                 <p className="font-metadata text-metadata text-surface-variant">A decentralized commodity exchange platform.</p>
                 <span className="font-metadata text-metadata text-outline mt-4">Developer: Piyush Nayak</span>
             </div>

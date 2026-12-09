@@ -1,6 +1,6 @@
-# CampusX Backend
+# CollegeMart Backend
 
-This is the Express backend for the CampusX Marketplace application, written in TypeScript (strict mode).
+This is the Express backend for the CollegeMart Marketplace application, written in TypeScript (strict mode).
 
 ## Local Development
 

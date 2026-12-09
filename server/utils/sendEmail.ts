@@ -9,6 +9,8 @@ export interface SendEmailOptions {
     subject?: string;
     text?: string;
     html?: string;
+    /** Page where the user can stop these emails. Sent as a List-Unsubscribe header (helps inbox placement). */
+    unsubscribeUrl?: string;
 }
 
 /**
@@ -35,11 +37,11 @@ const gmailTransport = (): Transporter => {
 export const emailProvider = (): 'gmail' | 'resend' => (env.GMAIL_USER && env.GMAIL_APP_PASSWORD ? 'gmail' : 'resend');
 
 const sendEmail = async (options: SendEmailOptions) => {
-    const { email, otp, subject, text, html } = options;
+    const { email, otp, subject, text, html, unsubscribeUrl } = options;
 
-    const defaultSubject = 'CampusX Email Verification';
-    const defaultText = `CampusX Email Verification\n\nYour verification code is:\n\n${otp}\n\nThis code expires in 10 minutes.\n\nIf you did not create this account, ignore this email.`;
-    const defaultHtml = `<p>CampusX Email Verification</p><p>Your verification code is: <strong>${otp}</strong></p><p>This code expires in 10 minutes.</p><p>If you did not create this account, ignore this email.</p>`;
+    const defaultSubject = 'Your CollegeMart verification code';
+    const defaultText = `CollegeMart Email Verification\n\nYour verification code is:\n\n${otp}\n\nThis code expires in 10 minutes.\n\nIf you did not create this account, ignore this email.`;
+    const defaultHtml = `<p>CollegeMart Email Verification</p><p>Your verification code is: <strong>${otp}</strong></p><p>This code expires in 10 minutes.</p><p>If you did not create this account, ignore this email.</p>`;
 
     const message = {
         subject: subject || defaultSubject,
@@ -50,9 +52,10 @@ const sendEmail = async (options: SendEmailOptions) => {
     if (emailProvider() === 'gmail') {
         try {
             const info = await gmailTransport().sendMail({
-                from: `CampusX <${env.GMAIL_USER}>`,
+                from: `CollegeMart <${env.GMAIL_USER}>`,
                 to: email,
                 ...message,
+                ...(unsubscribeUrl ? { list: { unsubscribe: unsubscribeUrl } } : {}),
             });
             console.log(`Email sent via Gmail. Message ID: ${info.messageId}`);
             return { data: { id: info.messageId }, error: null };
@@ -68,6 +71,7 @@ const sendEmail = async (options: SendEmailOptions) => {
             from: env.RESEND_FROM_EMAIL,
             to: [email],
             ...message,
+            ...(unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>` } } : {}),
         });
 
         if (data.error) {

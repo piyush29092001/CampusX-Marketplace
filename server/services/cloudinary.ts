@@ -13,7 +13,7 @@ import { env } from '../config/env';
  *
  * Why direct: the photo bytes never pass through our serverless function (Vercel caps
  * request bodies at 4.5 MB), and the signature means nobody can upload to our account
- * without first logging in to CampusX.
+ * without first logging in to CollegeMart.
  */
 
 /** Formats a listing photo may have; Cloudinary rejects anything else. */

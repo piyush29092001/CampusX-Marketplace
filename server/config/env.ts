@@ -53,7 +53,7 @@ export const env = {
         return process.env.RESEND_API_KEY;
     },
     get RESEND_FROM_EMAIL(): string {
-        return process.env.RESEND_FROM_EMAIL || 'LUMINA <onboarding@resend.dev>';
+        return process.env.RESEND_FROM_EMAIL || 'CollegeMart <onboarding@resend.dev>';
     },
     /**
      * Gmail SMTP (a Google "App password", not the account password). Both set => every

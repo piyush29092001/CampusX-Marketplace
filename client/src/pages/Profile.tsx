@@ -84,7 +84,7 @@ const Profile = () => {
         <div className="min-h-screen md:h-screen bg-background text-on-background font-body-md flex flex-col md:flex-row md:overflow-hidden md:absolute md:inset-0 md:z-50">
             <aside className="hidden md:flex flex-col h-screen p-gutter bg-surface w-64 border-r border-on-background z-40 shrink-0">
                 <div className="mb-8">
-                    <h1 className="font-headline-sm text-headline-sm text-on-background cursor-pointer hover:text-primary transition-colors" onClick={() => navigate('/')}>CampusX Dash</h1>
+                    <h1 className="font-headline-sm text-headline-sm text-on-background cursor-pointer hover:text-primary transition-colors" onClick={() => navigate('/')}>CollegeMart Dash</h1>
                     <p className="font-metadata text-metadata text-on-surface-variant mt-2 truncate">{userName}</p>
                 </div>
                 <button onClick={() => navigate('/sell')} className="bg-primary text-on-primary font-label-caps py-3 px-4 mb-8 flex justify-between items-center border border-primary hover:bg-on-background transition-all group shadow-hard">
