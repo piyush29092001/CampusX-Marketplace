@@ -48,9 +48,9 @@ export const alertEmail = (p: ListingForAlerts) => {
     const price = `₹${p.price.toLocaleString('en-IN')}`;
     const title = escapeHtml(p.title);
     const image = safeImage(p.images?.[0]);
-    // Urgent but not spammy: no ALL CAPS subject, no "!!!", no "free"/"$$$" words.
+    // Calm subject (sales words like "Hurry" in a subject are a spam signal); the urgency lives in the body.
     return {
-        subject: `Hurry: ${p.title} for ${price} was just listed`,
+        subject: `${p.title} for ${price} just listed on CollegeMart`,
         unsubscribeUrl: manage,
         text: [
             `Hurry: something you wanted was just listed on CollegeMart.`,
