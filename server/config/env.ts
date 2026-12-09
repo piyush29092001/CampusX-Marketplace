@@ -55,6 +55,18 @@ export const env = {
     get RESEND_FROM_EMAIL(): string {
         return process.env.RESEND_FROM_EMAIL || 'LUMINA <onboarding@resend.dev>';
     },
+    /**
+     * Gmail SMTP (a Google "App password", not the account password). Both set => every
+     * email goes through Gmail, which can mail any address without owning a domain.
+     * Unset => Resend, as before.
+     */
+    get GMAIL_USER(): string | undefined {
+        return process.env.GMAIL_USER || undefined;
+    },
+    get GMAIL_APP_PASSWORD(): string | undefined {
+        // Google shows it as 4 groups of 4 letters; spaces are not part of it.
+        return process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '') || undefined;
+    },
     /** Upstash Redis (REST). Both set => shared rate limits; otherwise in-memory limits. */
     get UPSTASH_REDIS_REST_URL(): string | undefined {
         return process.env.UPSTASH_REDIS_REST_URL;
