@@ -1,15 +1,23 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { auth, provider } from '../firebase';
 import { signInWithPopup } from 'firebase/auth';
 import useStore from '../store/useStore';
 import type { AuthTokenResponse } from '../types/api';
 import { userFacingMessage } from '../utils/apiError';
+import { returnPath, type AuthRedirectState } from '../utils/authRedirect';
 
 const Login = () => {
     const { login, setUser } = useStore();
     const navigate = useNavigate();
+    const location = useLocation();
+    // Sent here by a protected page: go back there after logging in (default: home).
+    const destination = returnPath(location.state);
+    const reason = (location.state as AuthRedirectState | null)?.reason;
+    useEffect(() => {
+        if (reason) toast(reason, { id: 'auth-required', icon: '🔒' });
+    }, [reason]);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
@@ -37,7 +45,7 @@ const Login = () => {
             if (data?.success) {
                 login(data.token);
                 setUser(data.user);
-                navigate('/');
+                navigate(destination, { replace: true });
             } else {
                 console.error("Google Auth Server Rejection:", data?.error);
                 toast.error('Your login details could not be verified. Please try again.', { duration: 4000 });
@@ -74,7 +82,7 @@ const Login = () => {
                 toast.success('Login successful.', { id: 'login' });
                 login(data.token);
                 setUser(data.user);
-                navigate('/');
+                navigate(destination, { replace: true });
             } else {
                 // Handle Google-only account trying password login
                 if (data?.error === 'AUTH_PROVIDER_GOOGLE') {
@@ -83,7 +91,7 @@ const Login = () => {
                     console.error("Login Server Rejection:", data?.error || data?.message);
                     toast.error(userFacingMessage(data) ?? 'Login failed. Please try again in a moment.', { id: 'login' });
                     if (data?.error === 'EMAIL_NOT_VERIFIED') {
-                        navigate(`/verify?email=${encodeURIComponent(email)}`);
+                        navigate(`/verify?email=${encodeURIComponent(email)}`, { state: location.state });
                     }
                 }
             }
@@ -135,7 +143,7 @@ const Login = () => {
                                     <span>[ ACCESS_ACCOUNT ]</span>
                                     <span className="material-symbols-outlined transform group-hover:translate-x-1 transition-transform">arrow_forward</span>
                                 </button>
-                                <button onClick={() => navigate('/signup')} className="w-full bg-transparent text-on-background font-label-caps py-4 px-6 border-technical hover:bg-surface-variant transition-colors flex items-center justify-center gap-2" type="button">
+                                <button onClick={() => navigate('/signup', { state: location.state })} className="w-full bg-transparent text-on-background font-label-caps py-4 px-6 border-technical hover:bg-surface-variant transition-colors flex items-center justify-center gap-2" type="button">
                                     <span className="material-symbols-outlined">person_add</span>
                                     <span>[ CREATE NEW CAMPUS ACCOUNT ]</span>
                                 </button>
@@ -243,7 +251,7 @@ const Login = () => {
                             {/* Signup Option Button */}
                             <button
                                 type="button"
-                                onClick={() => navigate('/signup')}
+                                onClick={() => navigate('/signup', { state: location.state })}
                                 className="mt-1 bg-transparent hover:bg-[#e4e1ee] text-[#1b1b24] border border-[#17172A] px-4 py-3 flex justify-between items-center transition-colors group"
                             >
                                 <span className="font-label-caps text-[12px] font-bold tracking-[0.1em]">[ CREATE NEW ACCOUNT ]</span>
