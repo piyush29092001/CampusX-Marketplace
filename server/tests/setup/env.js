@@ -7,6 +7,9 @@ process.env.JWT_EXPIRE = '1h';
 process.env.FRONTEND_URL = 'http://localhost:5173';
 process.env.MONGO_URI = 'mongodb://invalid-host-tests-must-not-use-this:1/none';
 process.env.RESEND_API_KEY = 'test-resend-key';
+// Empty so a real Gmail App password in server/.env is never used by tests.
+process.env.GMAIL_USER = '';
+process.env.GMAIL_APP_PASSWORD = '';
 process.env.OPENROUTER_API_KEY = 'test-openrouter-key';
 // Empty (not unset), so a real Upstash URL/token in server/.env can never be picked up:
 // tests always use the in-memory rate-limit store.
