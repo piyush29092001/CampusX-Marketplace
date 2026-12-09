@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { returnPath } from '../utils/authRedirect';
 import toast from 'react-hot-toast';
 import type { ApiMessage, AuthTokenResponse } from '../types/api';
 import { auth, provider } from '../firebase';
@@ -9,6 +10,7 @@ import { userFacingMessage } from '../utils/apiError';
 
 const Signup = () => {
     const navigate = useNavigate();
+    const location = useLocation(); // carries the page to return to after login
     const { login, setUser } = useStore();
     const [formData, setFormData] = useState({
         name: '', email: '', password: '',
@@ -61,7 +63,7 @@ const Signup = () => {
             if (data?.success) {
                 login(data.token);
                 setUser(data.user);
-                navigate('/');
+                navigate(returnPath(location.state), { replace: true });
             } else {
                 console.error("Google Signup Server Rejection:", data?.error);
                 toast.error("We couldn't create your account. Please try again.");
@@ -94,7 +96,7 @@ const Signup = () => {
             }
             if (data?.success) {
                 toast.success(data.message, { id: 'reg' });
-                navigate(`/verify?email=${encodeURIComponent(formData.email)}`);
+                navigate(`/verify?email=${encodeURIComponent(formData.email)}`, { state: location.state });
             } else {
                 console.error("Signup Server Rejection:", data?.error || data?.message);
                 if (data?.code === 'EMAIL_DELIVERY_FAILED') {
@@ -181,7 +183,7 @@ const Signup = () => {
                                 <span>[ SIGN UP ]</span>
                                 <span className="material-symbols-outlined transform group-hover:translate-x-1 transition-transform">arrow_forward</span>
                             </button>
-                            <button onClick={() => navigate('/login')} className="w-full bg-transparent text-on-background font-label-caps py-4 px-6 border-technical hover:bg-surface-variant transition-colors flex items-center justify-center gap-2" type="button">
+                            <button onClick={() => navigate('/login', { state: location.state })} className="w-full bg-transparent text-on-background font-label-caps py-4 px-6 border-technical hover:bg-surface-variant transition-colors flex items-center justify-center gap-2" type="button">
                                 <span>[ EXISTING USER? LOGIN ]</span>
                             </button>
                             <button onClick={handleGoogleSignup} className="w-full bg-[#1b1b24] text-[#fcf8ff] font-label-caps py-4 px-6 border-technical hover:bg-on-background transition-colors flex items-center justify-center gap-2 mt-2 group" type="button">

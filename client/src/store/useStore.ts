@@ -13,6 +13,8 @@ interface AppState {
     setGlobalUnread: (val: number) => void;
 
     setAuthLoading: (loading: boolean) => void;
+    /** Forget a token the server no longer accepts (expired, user deleted). Keeps Firebase. */
+    clearSession: () => void;
     logout: () => Promise<void>;
 
     // UI States
@@ -40,6 +42,11 @@ const useStore = create<AppState>((set) => ({
 
     setAuthLoading: (loading) => {
         set({ authLoading: loading });
+    },
+
+    clearSession: () => {
+        localStorage.removeItem('lumina_token');
+        set({ user: null, isAuthenticated: false, token: null });
     },
 
     logout: async () => {

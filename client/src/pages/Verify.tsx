@@ -114,7 +114,7 @@ const Verify = () => {
             }
             if (data?.success) {
                 toast.success('EMAIL VERIFIED ✓', { id: 'verify' });
-                setTimeout(() => navigate('/login'), 1500);
+                setTimeout(() => navigate('/login', { state: location.state }), 1500);
             } else {
                 console.error("Verification Server Rejection:", data?.error || data?.message);
                 toast.error(userFacingMessage(data) ?? 'We could not verify your code. Please try again.', { id: 'verify' });

@@ -93,7 +93,10 @@ const ProductDetails = () => {
             console.log('[PING_SELLER] token:', !!token);
             if (!token) {
                 console.log('[PING_SELLER] User not authenticated, routing to login.');
-                return navigate('/login');
+                // Come back to this product after logging in.
+                return navigate('/login', {
+                    state: { from: { pathname: window.location.pathname, search: '' }, reason: 'Log in to message the seller.' },
+                });
             }
 
             console.log('[PING_SELLER] starting conversation...');

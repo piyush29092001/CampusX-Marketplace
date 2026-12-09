@@ -5,6 +5,7 @@ import Home from './pages/Home';
 import Footer from './components/Footer';
 import BottomNav from './components/BottomNav';
 import useStore from './store/useStore';
+import { GuestOnly, RequireAuth } from './components/RouteGuards';
 import { Toaster } from 'react-hot-toast';
 import type { AuthTokenResponse, MeResponse } from './types/api';
 
@@ -29,7 +30,7 @@ const PageLoading = () => (
 );
 
 function App() {
-  const { isDarkMode, login, setUser, setAuthLoading } = useStore();
+  const { isDarkMode, login, setUser, setAuthLoading, clearSession } = useStore();
   const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
@@ -66,8 +67,9 @@ function App() {
         } catch (e) {
           // Token invalid — fall through to Firebase check
         }
-        // Token was invalid, clear it
-        localStorage.removeItem('lumina_token');
+        // Token was invalid or expired: forget it everywhere (storage AND app state),
+        // so the route guards treat this visitor as logged out.
+        clearSession();
       }
 
       // Strategy 2: Firebase onAuthStateChanged for Google users
@@ -127,13 +129,15 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/search" element={<Search />} />
             <Route path="/product/:id" element={<ProductDetails />} />
-            <Route path="/sell" element={<Sell />} />
-            <Route path="/edit/:id" element={<EditListing />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/messages" element={<Messages />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/verify" element={<Verify />} />
+            {/* Logged-in users only: others are sent to /login and brought back afterwards. */}
+            <Route path="/sell" element={<RequireAuth><Sell /></RequireAuth>} />
+            <Route path="/edit/:id" element={<RequireAuth><EditListing /></RequireAuth>} />
+            <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+            <Route path="/messages" element={<RequireAuth><Messages /></RequireAuth>} />
+            {/* Visitors only: a logged-in user has nothing to do here. */}
+            <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+            <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
+            <Route path="/verify" element={<GuestOnly><Verify /></GuestOnly>} />
           </Routes>
           </Suspense>
         </main>
